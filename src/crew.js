@@ -24,8 +24,11 @@ export const branchFor = (key) => `crew/${key.replaceAll(/[^\w-]/g, '-')}`;
 
 /** The vetoes in a planner reply, or null when the reply cannot be read. */
 export function parseVeto(text, keys) {
+  const start = text.indexOf('{');
+  const end = text.lastIndexOf('}');
+  if (start === -1 || end === -1) return null;
   try {
-    const { veto } = JSON.parse(/\{[\s\S]*\}/.exec(text)[0]);
+    const { veto } = JSON.parse(text.slice(start, end + 1));
     return veto.filter((item) => keys.has(item.key)).map((item) => ({ key: item.key, reason: String(item.reason).slice(0, 200) }));
   } catch {
     return null;

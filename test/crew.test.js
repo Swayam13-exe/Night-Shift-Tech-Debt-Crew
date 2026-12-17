@@ -142,6 +142,14 @@ test('writes the report without a summary when that call fails', async () => {
   assert.match(read(journal.logFile), /without a summary/);
 });
 
+test('handles a long hostile planner reply quickly', () => {
+  const started = performance.now();
+  for (const text of ['{'.repeat(200_000), '}'.repeat(200_000), `}${'x'.repeat(200_000)}{`]) {
+    assert.equal(parseVeto(text, new Set()), null);
+  }
+  assert.ok(performance.now() - started < 1000);
+});
+
 test('reads planner replies and names branches safely', () => {
   const keys = new Set(['a']);
   assert.deepEqual(parseVeto('```json\n{"veto":[{"key":"a","reason":"r"},{"key":"zz","reason":"r"}]}\n```', keys), [{ key: 'a', reason: 'r' }]);
