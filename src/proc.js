@@ -2,8 +2,14 @@
 // timeout ends the whole process tree.
 
 import { spawn, spawnSync } from 'node:child_process';
+import { win32 } from 'node:path';
 
 const KEEP = 1_000_000;
+
+/** Windows ships taskkill here, so PATH is never searched for it. */
+export function taskkillPath(env = process.env) {
+  return win32.join(env.SystemRoot || String.raw`C:\Windows`, 'System32', 'taskkill.exe');
+}
 
 function killTree(child) {
   if (process.platform !== 'win32') {
@@ -11,7 +17,7 @@ function killTree(child) {
     return;
   }
   // taskkill can be refused, for instance inside a restricted process.
-  if (spawnSync('taskkill', ['/pid', String(child.pid), '/t', '/f']).status !== 0) child.kill('SIGKILL');
+  if (spawnSync(taskkillPath(), ['/pid', String(child.pid), '/t', '/f']).status !== 0) child.kill('SIGKILL');
 }
 
 export function run(command, args = [], { cwd, env = process.env, timeoutMs = 600_000, shell = false } = {}) {

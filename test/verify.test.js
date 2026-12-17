@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { git } from '../src/git.js';
-import { run } from '../src/proc.js';
+import { run, taskkillPath } from '../src/proc.js';
 import { createGitHubClient, publishFix } from '../src/publish.js';
 import { rankIssues } from '../src/rank.js';
 import { analyzeBranch } from '../src/scan.js';
@@ -41,6 +41,11 @@ test('reports the first check that fails', async () => {
   assert.deepEqual([gate.passed, gate.gate], [false, 'ERROR']);
   assert.match(gate.reason, /new_coverage/);
   assert.match((await verify({ remaining: [raw] })).reason, /still reports/);
+});
+
+test('names taskkill by its absolute path', () => {
+  assert.equal(taskkillPath({ SystemRoot: String.raw`D:\Win` }), String.raw`D:\Win\System32\taskkill.exe`);
+  assert.equal(taskkillPath({}), String.raw`C:\Windows\System32\taskkill.exe`);
 });
 
 test('ends a command that runs too long', async () => {
