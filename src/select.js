@@ -4,7 +4,7 @@
 import { posix } from 'node:path';
 
 const CODE_FILE = /\.(?:[cm]?[jt]sx?|py|java|kt|go|rb|cs|php)$/i;
-const TEST_PATH = /(?:^|\/)(?:tests?|__tests__|spec)\/|[._-](?:test|spec)\.[^/]+$|(?:^|\/)test_[^/]+\.py$|Tests?\.(?:java|kt|cs)$/;
+export const TEST_PATH = /(?:^|\/)(?:tests?|__tests__|spec)\/|[._-](?:test|spec)\.[^/]+$|(?:^|\/)test_[^/]+\.py$|Tests?\.(?:java|kt|cs)$/;
 const GENERATED = /(?:^|\/)(?:vendor|dist|build|node_modules|generated|third_party)\/|\.min\.|\.d\.ts$/i;
 const SENSITIVE = /(?:^|\/)(?:\.github|migrations?|infra|deploy)\/|auth|crypt|passw|secret|token|payment|billing|\.config\./i;
 // Fixes that cannot change behaviour in a meaningful way, so the build and the

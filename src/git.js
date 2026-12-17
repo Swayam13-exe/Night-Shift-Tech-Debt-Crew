@@ -1,0 +1,50 @@
+// Git work on the target repository. Each fix gets its own worktree and branch,
+// so the checkout the person works in is never touched.
+
+import { rmSync } from 'node:fs';
+import { run } from './proc.js';
+
+export async function git(cwd, args, { env } = {}) {
+  const result = await run('git', args, { cwd, env });
+  if (!result.ok) throw new Error(`git ${args[0]} failed: ${result.stderr.trim()}`);
+  return result.stdout;
+}
+
+export function basicAuth(token) {
+  return Buffer.from(`x-access-token:${token}`).toString('base64');
+}
+
+/** Hands git the GitHub token through the environment, never argv or a file. */
+export function authEnv(token, env = process.env) {
+  return {
+    ...env,
+    GIT_TERMINAL_PROMPT: '0',
+    GIT_CONFIG_COUNT: '1',
+    GIT_CONFIG_KEY_0: 'http.https://github.com/.extraheader',
+    GIT_CONFIG_VALUE_0: `AUTHORIZATION: basic ${basicAuth(token)}`
+  };
+}
+
+export async function removeWorktree(repoDir, dir) {
+  await run('git', ['worktree', 'remove', '--force', dir], { cwd: repoDir });
+  rmSync(dir, { recursive: true, force: true });
+  await git(repoDir, ['worktree', 'prune']);
+}
+
+/** Starts over from `baseRef`, discarding what an interrupted attempt left. */
+export async function prepareWorktree({ repoDir, dir, branch, baseRef }) {
+  await removeWorktree(repoDir, dir);
+  await git(repoDir, ['worktree', 'add', '--force', '-B', branch, dir, baseRef]);
+}
+
+/** Changed and untracked files as { status, path }. */
+export async function changedFiles(worktree) {
+  const out = await git(worktree, ['status', '--porcelain', '-z', '--no-renames', '--untracked-files=all']);
+  return out.split('\0').filter(Boolean).map((entry) => ({ status: entry.slice(0, 2).trim(), path: entry.slice(3) }));
+}
+
+/** The branches `crew/*` belong to the crew, so a repeated push may replace them. */
+export async function pushBranch({ worktree, remoteUrl, branch, env }) {
+  if (!branch.startsWith('crew/')) throw new Error(`Refusing to push ${branch}: not a crew branch`);
+  await git(worktree, ['push', remoteUrl, `+HEAD:refs/heads/${branch}`], { env });
+}

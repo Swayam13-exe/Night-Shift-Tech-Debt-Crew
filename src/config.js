@@ -22,6 +22,7 @@ const TEXT = {
   TARGET_GITHUB_REPO: { key: 'targetGithubRepo' },
   TARGET_BASE_BRANCH: { key: 'targetBaseBranch', fallback: 'main' },
   TARGET_TEST_COMMAND: { key: 'targetTestCommand', fallback: 'npm test' },
+  TARGET_SETUP_COMMAND: { key: 'targetSetupCommand', fallback: 'npm ci --ignore-scripts' },
   SONAR_TOKEN: { key: 'sonarToken' },
   SONAR_PROJECT_KEY: { key: 'sonarProjectKey' },
   SONAR_HOST_URL: { key: 'sonarHostUrl', fallback: 'https://sonarcloud.io' },

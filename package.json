@@ -10,11 +10,12 @@
   },
   "scripts": {
     "pretest": "node -e \"require('node:fs').mkdirSync('coverage', { recursive: true })\"",
-    "test": "node --test --experimental-test-coverage --test-coverage-include=src/**/*.js --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info"
+    "test": "node --test --test-timeout=60000 --experimental-test-coverage --test-coverage-include=src/**/*.js --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info"
   },
   "dependencies": {
     "@future-agi/omega-core": "1.4.2",
     "@future-agi/omega-memory": "1.4.2",
-    "@future-agi/omega-sdk": "1.4.2"
+    "@future-agi/omega-sdk": "1.4.2",
+    "@sonar/scan": "5.1.0"
   }
 }
