@@ -1,0 +1,150 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { branchFor, parseVeto } from '../src/crew.js';
+import { fakeCrew, issue } from './fake-crew.js';
+
+const tempDir = () => mkdtempSync(join(tmpdir(), 'crew-'));
+const read = (file) => readFileSync(file, 'utf8');
+
+test('hands work from role to role and reports it', async () => {
+  const { result, run, journal, calls } = await fakeCrew(tempDir());
+  assert.equal(result.status, 'finished');
+  assert.equal(result.stopReason, 'no eligible issues are left');
+  assert.equal(read(calls), 'fix a\nfix b\n');
+
+  const log = read(journal.logFile).trim().split('\n').map((line) => JSON.parse(line));
+  const roles = log.filter((line) => line.event === 'handoff').map((line) => line.agent);
+  assert.deepEqual(roles, ['scout', 'planner_rules', 'planner', 'fixer', 'verifier', 'fixer', 'verifier', 'scout', 'planner_rules', 'reporter']);
+
+  const report = read(result.reportFile);
+  assert.match(report, /Two fixes\./);
+  assert.match(report, /pr\/a \(tests passed, gate OK\)/);
+  assert.match(report, /2 passed, 0 failed/);
+  assert.match(report, /sensitive area/);
+  assert.match(report, /vetoed by the planner: needs a decision: 1 \(src\/c\.js\)/);
+  assert.equal(run.state.status, 'finished');
+});
+
+test('stops at the fix limit and lists what was not attempted', async () => {
+  const { result, calls } = await fakeCrew(tempDir(), { config: { maxFixes: 1 } });
+  assert.equal(read(calls), 'fix a\n');
+  assert.match(result.stopReason, /limit of 1 fixes/);
+  assert.match(read(result.reportFile), /Approved but not attempted\n\n- javascript:S1128 in src\/b\.js/);
+});
+
+test('opens nothing when the gate fails and keeps unanalysed fixes for a person', async () => {
+  const verdicts = {
+    a: { passed: false, tests: 'passed', gate: 'ERROR', reason: 'the quality gate failed: new_coverage' },
+    b: { passed: false, tests: 'passed', gate: 'not run', reason: 'branch analysis refused' }
+  };
+  const published = [];
+  const { result } = await fakeCrew(tempDir(), {
+    workspace: {
+      verify: async ({ issue: item }) => verdicts[item.key],
+      publish: async () => published.push('x')
+    }
+  });
+  const report = read(result.reportFile);
+  assert.equal(published.length, 0);
+  assert.match(report, /src\/a\.js: the quality gate failed: new_coverage/);
+  assert.match(report, /local branch `crew\/b` \(src\/b\.js\), no pull request: branch analysis refused/);
+});
+
+test('records a broken fix or publish and carries on', async () => {
+  const { result } = await fakeCrew(tempDir(), {
+    workspace: {
+      fix: async ({ issue: item }) => {
+        if (item.key === 'a') throw new Error('worktree exploded');
+        return { committed: true };
+      },
+      publish: async () => {
+        throw new Error('GitHub answered 403');
+      }
+    }
+  });
+  const report = read(result.reportFile);
+  assert.match(report, /src\/a\.js: worktree exploded/);
+  assert.match(report, /verified, but no pull request: GitHub answered 403/);
+});
+
+test('skips issues that already have a pull request or share a file', async () => {
+  const { result, calls } = await fakeCrew(tempDir(), {
+    issues: [issue('a', 'src/a.js'), issue('a2', 'src/a.js'), issue('b', 'src/b.js')],
+    github: { findPullRequest: async (branch) => (branch === 'crew/b' ? 'url' : undefined) }
+  });
+  assert.equal(read(calls), 'fix a\n');
+  const report = read(result.reportFile);
+  assert.match(report, /another fix in this file/);
+  assert.match(report, /already has a pull request/);
+});
+
+test('stops cleanly on the daily quota and finishes on the next start', async () => {
+  const runsDir = tempDir();
+  let exhausted = false;
+  const first = await fakeCrew(runsDir, {
+    turns: [() => {
+      exhausted = true;
+      throw new Error('quota');
+    }],
+    gate: { usage: () => ({ count: 500 }), get exhausted() { return exhausted; } }
+  });
+  assert.equal(first.result.status, 'stopped');
+  assert.match(first.result.stopReason, /daily quota/);
+  assert.ok(!existsSync(first.calls));
+  assert.match(read(first.result.reportFile), /daily quota/);
+
+  const second = await fakeCrew(runsDir);
+  assert.equal(second.run.state.runId, first.run.state.runId);
+  assert.equal(second.result.status, 'finished');
+  assert.equal(read(second.calls), 'fix a\nfix b\n');
+});
+
+test('a crew killed in the middle of a fix resumes without repeating finished work', async () => {
+  const runsDir = tempDir();
+  const marker = join(runsDir, 'calls.txt');
+  const script = `
+    import { appendFileSync } from 'node:fs';
+    import { fakeCrew } from ${JSON.stringify(new URL('./fake-crew.js', import.meta.url).href)};
+    await fakeCrew(${JSON.stringify(runsDir)}, { workspace: { fix: async ({ issue }) => {
+      appendFileSync(${JSON.stringify(marker)}, 'fix ' + issue.key + '\\n');
+      if (issue.key === 'b') await new Promise(() => setInterval(() => {}, 1000));
+      return { committed: true };
+    } } });
+  `;
+  const child = spawn(process.execPath, ['--input-type=module', '-e', script], { stdio: 'ignore' });
+  const exited = new Promise((resolve) => child.once('exit', resolve));
+  for (const started = Date.now(); !(existsSync(marker) && read(marker).includes('fix b')); ) {
+    assert.ok(child.exitCode === null && Date.now() - started < 30_000, 'child never reached the second fix');
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  child.kill('SIGKILL');
+  await exited;
+
+  const { result, run } = await fakeCrew(runsDir);
+  assert.equal(result.status, 'finished');
+  assert.equal(read(marker), 'fix a\nfix b\nfix b\n');
+  assert.equal(run.state.steps['done:a'].status, 'pull_request');
+  assert.equal(run.state.steps['done:b'].status, 'pull_request');
+});
+
+test('writes the report without a summary when that call fails', async () => {
+  const approve = () => ({ content: '{"veto":[]}' });
+  const refuse = () => {
+    throw new Error('model down');
+  };
+  const { result, journal } = await fakeCrew(tempDir(), { turns: [approve, refuse] });
+  assert.equal(result.status, 'finished');
+  assert.doesNotMatch(read(result.reportFile), /## Summary/);
+  assert.match(read(journal.logFile), /without a summary/);
+});
+
+test('reads planner replies and names branches safely', () => {
+  const keys = new Set(['a']);
+  assert.deepEqual(parseVeto('```json\n{"veto":[{"key":"a","reason":"r"},{"key":"zz","reason":"r"}]}\n```', keys), [{ key: 'a', reason: 'r' }]);
+  assert.equal(parseVeto('looks fine to me', keys), null);
+  assert.equal(branchFor('AY:x/..y'), 'crew/AY-x---y');
+});

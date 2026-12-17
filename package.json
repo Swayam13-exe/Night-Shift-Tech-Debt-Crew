@@ -9,8 +9,9 @@
     "node": ">=22.18.0"
   },
   "scripts": {
+    "start": "node --env-file-if-exists=.env src/main.js",
     "pretest": "node -e \"require('node:fs').mkdirSync('coverage', { recursive: true })\"",
-    "test": "node --test --test-timeout=60000 --experimental-test-coverage --test-coverage-include=src/**/*.js --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info"
+    "test": "node --test --test-timeout=60000 --experimental-test-coverage --test-coverage-include=src/**/*.js --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info test/*.test.js"
   },
   "dependencies": {
     "@future-agi/omega-core": "1.4.2",

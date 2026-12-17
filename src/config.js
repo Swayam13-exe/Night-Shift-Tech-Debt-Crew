@@ -28,7 +28,8 @@ const TEXT = {
   SONAR_HOST_URL: { key: 'sonarHostUrl', fallback: 'https://sonarcloud.io' },
   SONAR_ORGANIZATION: { key: 'sonarOrganization' },
   GITHUB_TOKEN: { key: 'githubToken' },
-  GEMINI_MODEL: { key: 'geminiModel', fallback: DEFAULT_MODEL }
+  GEMINI_MODEL: { key: 'geminiModel', fallback: DEFAULT_MODEL },
+  VORTEX_CLOUD: { key: 'vortexCloud' }
 };
 
 const API_KEYS = ['GEMINI_API_KEY', 'GOOGLE_API_KEY'];

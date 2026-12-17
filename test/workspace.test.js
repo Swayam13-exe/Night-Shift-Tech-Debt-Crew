@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { git } from '../src/git.js';
+import { createWorkspace } from '../src/workspace.js';
+
+async function setup({ config = {}, ...overrides } = {}) {
+  const repo = mkdtempSync(join(tmpdir(), 'target-'));
+  await git(repo, ['init', '--quiet', '--initial-branch=main']);
+  mkdirSync(join(repo, 'src'));
+  writeFileSync(join(repo, 'src', 'a.js'), 'unused\nkept\n');
+  await git(repo, ['add', '.']);
+  await git(repo, ['-c', 'user.name=t', '-c', 'user.email=t@localhost', 'commit', '--quiet', '-m', 'start']);
+  await git(repo, ['update-ref', 'refs/remotes/origin/main', 'HEAD']);
+  const seen = {};
+  const workspace = createWorkspace({
+    config: {
+      targetRepoDir: repo, targetBaseBranch: 'main', targetSetupCommand: 'node --version', fixTimeoutSeconds: 60,
+      githubToken: 'fake', sonarToken: 'fake', sonarOrganization: 'o', sonarProjectKey: 'p', vortexCloud: 'eu', ...config
+    },
+    treesDir: mkdtempSync(join(tmpdir(), 'trees-')),
+    env: { ...process.env, GITHUB_TOKEN: 'fake' },
+    fetchBase: async () => {},
+    worker: async (options) => {
+      seen.worker = options;
+      writeFileSync(join(options.worktree, 'src', 'a.js'), 'kept\n');
+      return { ok: true };
+    },
+    verifier: async (options) => {
+      seen.verifier = options;
+      return { passed: true };
+    },
+    publisher: async (options) => {
+      seen.publisher = options;
+      return 'url';
+    },
+    ...overrides
+  });
+  return { workspace, seen };
+}
+
+const issue = { rule: 'javascript:S1128', path: 'src/a.js', line: 1, message: 'm' };
+const branch = 'crew/a';
+
+test('reads the base branch, fixes in a worktree and reopens it to verify', async () => {
+  const { workspace, seen } = await setup();
+  await workspace.sync();
+  const snapshot = workspace.snapshot();
+  assert.deepEqual(snapshot.files, ['src/a.js']);
+  assert.equal(snapshot.readFile('src/a.js'), 'unused\nkept\n');
+
+  assert.deepEqual(await workspace.fix({ issue, branch }), { committed: true, files: ['src/a.js'] });
+  assert.equal(seen.worker.vortex.cloud, 'eu');
+
+  writeFileSync(join(seen.worker.worktree, 'src', 'a.js'), 'left over from a killed test run\n');
+  await workspace.verify({ issue, baseline: [], branch });
+  assert.equal(await git(seen.verifier.worktree, ['status', '--porcelain']), '');
+  assert.equal(seen.verifier.env.GITHUB_TOKEN, undefined);
+
+  rmSync(seen.verifier.worktree, { recursive: true, force: true });
+  await workspace.verify({ issue, baseline: [], branch });
+  assert.equal(await git(seen.verifier.worktree, ['log', '-1', '--format=%s']), 'Fix javascript:S1128 in src/a.js\n');
+
+  assert.equal(await workspace.publish({ issue, verification: {}, branch }), 'url');
+  assert.ok(seen.publisher.env.GIT_CONFIG_VALUE_0);
+});
+
+test('reports a failed worker or setup instead of committing', async () => {
+  const failed = await setup({ worker: async () => ({ ok: false, exitCode: 1, classification: null, diagnostics: 'needs approval' }) });
+  assert.match((await failed.workspace.fix({ issue, branch })).reason, /Tirion exited 1 \(no result\): needs approval/);
+
+  const broken = await setup({ config: { targetSetupCommand: 'node -e "process.exit(1)"' } });
+  await assert.rejects(broken.workspace.fix({ issue, branch }), /setup command failed/);
+});
