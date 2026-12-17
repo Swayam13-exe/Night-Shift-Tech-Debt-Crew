@@ -13,6 +13,7 @@ const NUMBERS = {
   GEMINI_RPM: { key: 'geminiRpm', fallback: 12, min: 1, max: 14 },
   GEMINI_RPD: { key: 'geminiRpd', fallback: 500, min: 1 },
   GEMINI_MAX_RETRIES: { key: 'geminiMaxRetries', fallback: 4, min: 0 },
+  MAX_EFFORT_MINUTES: { key: 'maxEffortMinutes', fallback: 15, min: 1 },
   FIX_TIMEOUT_SECONDS: { key: 'fixTimeoutSeconds', fallback: 900, min: 60 }
 };
 
