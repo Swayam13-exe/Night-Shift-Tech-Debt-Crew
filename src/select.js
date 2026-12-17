@@ -4,9 +4,9 @@
 import { posix } from 'node:path';
 
 const CODE_FILE = /\.(?:[cm]?[jt]sx?|py|java|kt|go|rb|cs|php)$/i;
-export const TEST_PATH = /(?:^|\/)(?:tests?|__tests__|spec)\/|[._-](?:test|spec)\.[^/]+$|(?:^|\/)test_[^/]+\.py$|Tests?\.(?:java|kt|cs)$/;
-const GENERATED = /(?:^|\/)(?:vendor|dist|build|node_modules|generated|third_party)\/|\.min\.|\.d\.ts$/i;
-const SENSITIVE = /(?:^|\/)(?:\.github|migrations?|infra|deploy)\/|auth|crypt|passw|secret|token|payment|billing|\.config\./i;
+export const TEST_PATH = /(?:(?:^|\/)(?:tests?|__tests__|spec)\/|[._-](?:test|spec)\.[^/]+$|(?:^|\/)test_[^/]+\.py$|Tests?\.(?:java|kt|cs)$)/;
+const GENERATED = /(?:(?:^|\/)(?:vendor|dist|build|node_modules|generated|third_party)\/|\.min\.|\.d\.ts$)/i;
+const SENSITIVE = /(?:(?:^|\/)(?:\.github|migrations?|infra|deploy)\/|auth|crypt|passw|secret|token|payment|billing|\.config\.)/i;
 // Fixes that cannot change behaviour in a meaningful way, so the build and the
 // analysis are enough to check them even without a test of their own.
 const MECHANICAL_RULES = new Set(['S1116', 'S1128', 'S125', 'S1481', 'S7772', 'S7773']);
@@ -21,7 +21,7 @@ function testedStem(testPath) {
 
 function importsFile(testSource, testPath, path) {
   const target = path.replace(/\.[^./]+$/, '');
-  return [...testSource.matchAll(/(?:from|import|require)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/g)]
+  return [...testSource.matchAll(/(?:from|import|require)[\s(]*['"](\.{1,2}\/[^'"]+)['"]/g)]
     .some(([, spec]) => posix.join(posix.dirname(testPath), spec).replace(/\.[^./]+$/, '') === target);
 }
 

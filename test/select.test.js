@@ -20,6 +20,22 @@ test('finds tests by name or by import', () => {
   assert.ok(!hasTests('src/lonely.js', files, readFile));
 });
 
+test('reads every import form', () => {
+  for (const source of ["from '../src/price.js'", "import('../src/price.js')", "require ( '../src/price.js' )", "import\n'../src/price.js'"]) {
+    assert.ok(hasTests('src/price.js', ['test/x.test.js'], () => source), source);
+  }
+});
+
+test('handles long hostile test sources and paths quickly', () => {
+  const started = performance.now();
+  for (const source of [`from${' '.repeat(100_000)}x`, 'import('.repeat(20_000), `require${'('.repeat(100_000)}`]) {
+    assert.equal(hasTests('src/price.js', ['test/x.test.js'], () => source), false);
+  }
+  const paths = [`${'a/'.repeat(5_000)}x.js`, `${'.min'.repeat(5_000)}/x.js`, `${'.test.'.repeat(1_000)}/x.js`, `${'test_'.repeat(2_000)}/x.js`];
+  selectSafe(paths.map((path) => candidate(path)), { files: paths, readFile, maxMinutes: 15 });
+  assert.ok(performance.now() - started < 2000);
+});
+
 test('selects only safe issues and gives a reason for each skip', () => {
   const { selected, skipped } = selectSafe([
     candidate('src/cart.js'),
