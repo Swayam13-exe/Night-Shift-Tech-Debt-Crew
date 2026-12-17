@@ -3,9 +3,10 @@
 
 import { rmSync } from 'node:fs';
 import { run } from './proc.js';
+import { toolPath } from './tools.js';
 
 export async function git(cwd, args, { env } = {}) {
-  const result = await run('git', args, { cwd, env });
+  const result = await run(toolPath('git'), args, { cwd, env });
   if (!result.ok) throw new Error(`git ${args[0]} failed: ${result.stderr.trim()}`);
   return result.stdout;
 }
@@ -26,7 +27,7 @@ export function authEnv(token, env = process.env) {
 }
 
 export async function removeWorktree(repoDir, dir) {
-  await run('git', ['worktree', 'remove', '--force', dir], { cwd: repoDir });
+  await run(toolPath('git'), ['worktree', 'remove', '--force', dir], { cwd: repoDir });
   rmSync(dir, { recursive: true, force: true });
   await git(repoDir, ['worktree', 'prune']);
 }

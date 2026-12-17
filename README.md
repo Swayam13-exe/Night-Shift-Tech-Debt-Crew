@@ -37,6 +37,16 @@ You need Node.js 22.18 or later, git, and Tirion signed in to a model provider.
      `TARGET_TEST_COMMAND` producing that file). Without it, a gate that requires coverage on new code fails.
 5. `npm start`
 
+### Where `git` and `tirion` come from
+
+The crew resolves both to absolute paths once, at startup, logs them, and starts them only by those paths.
+It takes `GIT_BIN` and `TIRION_BIN` if set, and otherwise the first match on `PATH` (on Windows, following
+`PATHEXT` for `.exe` and `.com` files). Relative paths are rejected, and relative `PATH` entries are ignored.
+
+**Set both variables to avoid trusting `PATH` at all to find these two tools.** This does not cover
+`TARGET_SETUP_COMMAND`, `TARGET_TEST_COMMAND` or programs that git and Tirion start themselves: those still
+use `PATH`.
+
 Branch analysis before a pull request exists needs a public project or a paid SonarQube Cloud plan.
 
 To run it every night, have cron or Windows Task Scheduler call `npm start` in this folder.

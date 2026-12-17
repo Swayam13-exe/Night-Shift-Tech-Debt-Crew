@@ -11,16 +11,20 @@ import { createJournal, createScrubber } from './journal.js';
 import { createGitHubClient } from './publish.js';
 import { createSonarClient } from './sonar.js';
 import { acquireLock, openRun } from './store.js';
+import { toolPath } from './tools.js';
 import { createWorkspace } from './workspace.js';
 
 const runsDir = fileURLToPath(new URL('../runs', import.meta.url));
 
 const config = loadConfig();
+// Resolved before anything starts, so a missing tool stops the crew at once.
+const tools = { git: toolPath('git'), tirion: toolPath('tirion') };
 const release = acquireLock(runsDir);
 try {
   const run = openRun(runsDir);
   const secrets = [config.sonarToken, config.githubToken, config.geminiApiKey, basicAuth(config.githubToken)];
   const journal = createJournal(run.dir, { secrets });
+  journal.record('crew', 'tools', `Using git at ${tools.git} and tirion at ${tools.tirion}`, tools);
   const gate = createGeminiGate({
     usageFile: join(runsDir, 'gemini-usage.json'),
     rpm: config.geminiRpm,

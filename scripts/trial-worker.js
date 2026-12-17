@@ -8,6 +8,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fixPrompt, runTirion, workerEnv } from '../src/tirion.js';
+import { toolPath } from '../src/tools.js';
 
 const { SONAR_TOKEN, SONAR_ORGANIZATION, SONAR_PROJECT_KEY, VORTEX_CLOUD = 'eu' } = process.env;
 const vortex = SONAR_TOKEN && SONAR_ORGANIZATION && SONAR_PROJECT_KEY
@@ -15,7 +16,7 @@ const vortex = SONAR_TOKEN && SONAR_ORGANIZATION && SONAR_PROJECT_KEY
   : undefined;
 
 const repo = mkdtempSync(join(tmpdir(), 'crew-trial-'));
-const git = (...args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8' });
+const git = (...args) => execFileSync(toolPath('git'), args, { cwd: repo, encoding: 'utf8' });
 mkdirSync(join(repo, 'src'));
 mkdirSync(join(repo, 'test'));
 writeFileSync(join(repo, 'package.json'), '{ "type": "module", "scripts": { "test": "node --test" } }\n');
@@ -27,7 +28,7 @@ git('add', '.');
 git('-c', 'user.name=trial', '-c', 'user.email=trial@localhost', 'commit', '--quiet', '-m', 'trial');
 
 if (vortex) {
-  const status = spawnSync('tirion', ['vortex', 'status', '--json'], { cwd: repo, env: workerEnv(process.env, vortex), encoding: 'utf8' });
+  const status = spawnSync(toolPath('tirion'), ['vortex', 'status', '--json'], { cwd: repo, env: workerEnv(process.env, vortex), encoding: 'utf8' });
   console.log('vortex status:', status.stdout || status.stderr);
 } else {
   console.log('vortex: not tried (SONAR_TOKEN, SONAR_ORGANIZATION or SONAR_PROJECT_KEY is missing)');

@@ -10,6 +10,7 @@ import { run } from './proc.js';
 import { publishFix } from './publish.js';
 import { rankIssues } from './rank.js';
 import { fixPrompt, runTirion, workerEnv } from './tirion.js';
+import { toolPath } from './tools.js';
 import { verifyFix } from './verify.js';
 
 export function createWorkspace({ config, sonar, github, treesDir, env = process.env, worker = runTirion, verifier = verifyFix, publisher = publishFix, fetchBase }) {
@@ -49,7 +50,7 @@ export function createWorkspace({ config, sonar, github, treesDir, env = process
 
     /** The files of the base branch, for the planner's rules. */
     snapshot() {
-      const read = (args) => execFileSync('git', args, { cwd: repoDir, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+      const read = (args) => execFileSync(toolPath('git'), args, { cwd: repoDir, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
       const cache = new Map();
       return {
         files: read(['ls-tree', '-r', '-z', '--name-only', baseRef]).split('\0').filter(Boolean),

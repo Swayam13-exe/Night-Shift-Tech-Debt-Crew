@@ -29,7 +29,10 @@ const TEXT = {
   SONAR_ORGANIZATION: { key: 'sonarOrganization' },
   GITHUB_TOKEN: { key: 'githubToken' },
   GEMINI_MODEL: { key: 'geminiModel', fallback: DEFAULT_MODEL },
-  VORTEX_CLOUD: { key: 'vortexCloud' }
+  VORTEX_CLOUD: { key: 'vortexCloud' },
+  // Read by src/tools.js.
+  GIT_BIN: { key: 'gitBin' },
+  TIRION_BIN: { key: 'tirionBin' }
 };
 
 const API_KEYS = ['GEMINI_API_KEY', 'GOOGLE_API_KEY'];

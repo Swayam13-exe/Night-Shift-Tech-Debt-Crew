@@ -4,6 +4,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { toolPath } from './tools.js';
 
 const GRACE_MS = 60_000;
 const TAIL = 4000;
@@ -64,7 +65,7 @@ function readResult(file) {
 }
 
 /** Resolves with what happened; a failed fix is a result, not an exception. */
-export function runTirion({ prompt, worktree, workDir, timeoutSeconds, vortex, env = process.env, command = 'tirion', commandArgs = [] }) {
+export function runTirion({ prompt, worktree, workDir, timeoutSeconds, vortex, env = process.env, command = toolPath('tirion'), commandArgs = [] }) {
   mkdirSync(workDir, { recursive: true });
   const taskFile = resolve(join(workDir, 'task.md'));
   const resultFile = resolve(join(workDir, 'result.json'));
