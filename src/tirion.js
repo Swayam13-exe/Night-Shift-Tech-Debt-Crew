@@ -75,21 +75,25 @@ export function runTirion({ prompt, worktree, workDir, timeoutSeconds, vortex, e
     const child = spawn(command, [...commandArgs, ...workerArgs({ taskFile, resultFile, worktree, timeoutSeconds })], {
       cwd: worktree,
       env: workerEnv(env, vortex),
-      stdio: ['ignore', 'pipe', 'pipe'],
-      // A backstop in case Tirion's own --timeout does not end the run.
-      timeout: timeoutSeconds * 1000 + GRACE_MS
+      stdio: ['ignore', 'pipe', 'pipe']
     });
+    // A backstop in case Tirion's own --timeout does not end the run. spawn's
+    // timeout option stays armed when the command cannot start, so keep our own.
+    const backstop = setTimeout(() => child.kill(), timeoutSeconds * 1000 + GRACE_MS);
     let answer = '';
     let diagnostics = '';
     child.stdout.on('data', (chunk) => { answer = (answer + chunk).slice(-TAIL); });
     child.stderr.on('data', (chunk) => { diagnostics = (diagnostics + chunk).slice(-TAIL); });
-    const finish = (exitCode, error) => done({
-      ok: exitCode === 0,
-      exitCode,
-      classification: readResult(resultFile)?.exit_classification ?? null,
-      answer: answer.trim(),
-      diagnostics: (error?.message ?? diagnostics).trim()
-    });
+    const finish = (exitCode, error) => {
+      clearTimeout(backstop);
+      done({
+        ok: exitCode === 0,
+        exitCode,
+        classification: readResult(resultFile)?.exit_classification ?? null,
+        answer: answer.trim(),
+        diagnostics: (error?.message ?? diagnostics).trim()
+      });
+    };
     child.on('error', (error) => finish(null, error));
     child.on('close', (code) => finish(code));
   });
