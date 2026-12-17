@@ -6,7 +6,7 @@ const UNIT_MINUTES = { d: 480, h: 60, min: 1 };
 
 /** SonarQube effort such as "1h30min" in minutes; unknown effort counts as huge. */
 export function effortMinutes(effort) {
-  const parts = [...String(effort ?? '').matchAll(/(\d+)(d|h|min)/g)];
+  const parts = [...String(effort ?? '').matchAll(/(\d{1,6})(d|h|min)/g)];
   if (parts.length === 0) return Number.MAX_SAFE_INTEGER;
   return parts.reduce((total, [, amount, unit]) => total + Number(amount) * UNIT_MINUTES[unit], 0);
 }

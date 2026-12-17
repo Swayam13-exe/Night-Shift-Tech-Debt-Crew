@@ -13,6 +13,13 @@ test('reads SonarQube effort text', () => {
   assert.equal(effortMinutes(undefined), Number.MAX_SAFE_INTEGER);
 });
 
+test('handles long hostile effort text quickly', () => {
+  const started = performance.now();
+  assert.equal(effortMinutes('1'.repeat(200_000)), Number.MAX_SAFE_INTEGER);
+  assert.equal(effortMinutes(`${'1'.repeat(200_000)}x`), Number.MAX_SAFE_INTEGER);
+  assert.ok(performance.now() - started < 1000);
+});
+
 test('ranks bugs first, then severity, then effort, then key', () => {
   const ranked = rankIssues([
     issue('smell-major', 'CODE_SMELL', 'MAJOR', '2min'),
