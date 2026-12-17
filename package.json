@@ -1,0 +1,20 @@
+{
+  "name": "night-shift-tech-debt-crew",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Omega agents that fix small, safe SonarQube Cloud issues overnight using Tirion.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "pretest": "node -e \"require('node:fs').mkdirSync('coverage', { recursive: true })\"",
+    "test": "node --test --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info"
+  },
+  "dependencies": {
+    "@future-agi/omega-core": "1.4.2",
+    "@future-agi/omega-memory": "1.4.2",
+    "@future-agi/omega-sdk": "1.4.2"
+  }
+}
