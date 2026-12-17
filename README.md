@@ -1,1 +1,119 @@
 # Night-Shift-Tech-Debt-Crew
+
+A crew of [Omega](https://github.com/future-agi/omega) agents that fixes small, safe SonarQube Cloud issues
+overnight. Each fix is made by a headless `tirion --prompt` worker, and a pull request is opened only when the
+tests and the SonarQube quality gate pass on the fix branch. The crew never merges anything.
+
+## The agents
+
+Each role is a step of an Omega workflow, so every handoff is written to the log.
+
+| Role | What it does | Uses Gemini |
+|---|---|---|
+| scout | Reads the open issues of the target project and ranks them | No |
+| planner | Applies fixed safety rules and logs every skip; Gemini may then veto a candidate | Yes, one call per cycle |
+| fixer | Gives one issue to Tirion in a fresh git worktree and checks what it changed | No |
+| verifier | Runs the tests, analyses the branch, reads the quality gate, then opens the pull request | No |
+| reporter | Writes the morning report from what was recorded, with a short summary | Yes, one call per run |
+
+The planner takes an issue only if all of these hold: not a security or blocker issue; effort within
+`MAX_EFFORT_MINUTES`; a source file that is not a test, generated, vendored or sensitive (auth, secrets,
+payments, CI, config); and the file has tests, or the rule is a mechanical one such as an unused import.
+
+A fix is refused if the worker changed other source files, deleted a file, removed lines from a test or added
+`NOSONAR`. If SonarQube cannot analyse the branch, the fix stays on a local `crew/*` branch for you to look at.
+
+## Setup
+
+You need Node.js 22.18 or later, git, and Tirion signed in to a model provider.
+
+1. `npm ci --ignore-scripts`
+2. Copy `.env.example` to `.env` and fill it in. `.env` is ignored by git.
+3. Point `TARGET_REPO_DIR` at a local clone of a **separate** repository, and `TARGET_GITHUB_REPO` at it on GitHub.
+4. On that repository's SonarQube Cloud project:
+   - turn **Automatic Analysis** off, so the crew can analyse fix branches;
+   - make sure the main branch has been analysed;
+   - report test coverage (for example `sonar.javascript.lcov.reportPaths` in `sonar-project.properties`, with
+     `TARGET_TEST_COMMAND` producing that file). Without it, a gate that requires coverage on new code fails.
+5. `npm start`
+
+Branch analysis before a pull request exists needs a public project or a paid SonarQube Cloud plan.
+
+To run it every night, have cron or Windows Task Scheduler call `npm start` in this folder.
+
+## Limits and long runs
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `MAX_FIXES` | 5 | Fixes attempted in one run |
+| `MAX_CYCLES` | 0 | Scout-to-verify rounds; 0 means no limit |
+| `MAX_RUN_HOURS` | 8 | No new fix starts after this long |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | The model, changeable without code changes |
+| `GEMINI_RPM` / `GEMINI_RPD` | 12 / 500 | Pacing per minute and hard daily budget |
+
+For a long night, raise `MAX_FIXES` (for example to 40). After each round the crew reads the issues again, and it
+ends as soon as no eligible issue is left: it never fills time. How long a run lasts depends on your backlog.
+
+A rate-limit reply makes the crew wait and retry. A daily quota error stops the run, saves it and writes the
+report; the next `npm start` continues it.
+
+## What is saved
+
+Everything is in `runs/<run id>/`, which is **not** ignored by git, so you can commit it.
+
+| File | Content |
+|---|---|
+| `log.jsonl` | One line per step, append-only |
+| `timeline.md` | The same steps for people, append-only |
+| `state.json` | Progress, replaced in one rename after every step |
+| `report.md` | What was fixed, failed, skipped, whether the gate passed, and what needs you |
+
+After a crash or kill, `npm start` resumes the newest unfinished run. Finished steps are not repeated; the step
+that was interrupted runs again from a clean worktree. Known tokens are masked in the log and the report.
+
+## Headless Tirion: access and approvals
+
+The worker is started like this:
+
+```
+tirion --prompt @task.md -C <worktree> --access workspace --prompt-permission-mode fail-on-ask
+  --shell-sandbox required --no-subagents --no-memory-auto-save --timeout 900 --result-file result.json
+```
+
+- A `--prompt` run never waits for a person.
+- `--prompt-permission-mode` answers what would need approval. The default, `allow-and-record`, allows eligible
+  requests once. The crew uses `fail-on-ask`, which denies them and exits 1, so an unusual request fails that one
+  issue.
+- Network requests are denied without `--allow-network`, which the crew does not pass.
+- Permission rules still apply, including `Allow` rules in a target repository you have trusted.
+- The worker's environment has no SonarQube, GitHub or Gemini secrets and no `TIRION_TRUST_*` switches.
+
+The worker uses your Tirion model settings, not `GEMINI_MODEL`, and its model usage is billed separately.
+
+## Vortex in the worker
+
+Set `VORTEX_CLOUD=eu` (or `us`) and `SONAR_ORGANIZATION` to pass the worker the `TIRION_VORTEX_*` variables.
+It is off by default. With a made-up token, `tirion vortex status` read those variables and rejected the token,
+so the headless setup path works. A worker run with a real token has **not** been tried. To try it:
+
+```
+node --env-file=.env scripts/trial-worker.js
+```
+
+That script fixes one planted issue in a temporary repository. With Vortex on, edited files are sent to SonarQube
+for analysis.
+
+## Safety
+
+The tests of the target repository run on model-edited code **outside** Tirion's sandbox. They get none of the
+crew's secrets in their environment, but they run as you and can read files on your machine. Only point the crew at
+a repository you trust.
+
+If you kill the crew while Tirion is working, check that no `tirion` process is left running before you restart.
+
+## Development
+
+`npm test` runs the tests with coverage; they use fakes and need no keys. `.github/workflows/sonarqube.yml`
+analyses this repository and needs one repository secret, `SONAR_TOKEN`, with Automatic Analysis turned off.
+
+Licensed under the [MIT License](LICENSE).
