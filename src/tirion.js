@@ -37,7 +37,20 @@ export function workerArgs({ taskFile, resultFile, worktree, timeoutSeconds }) {
   ];
 }
 
+const RULE_HINTS = {
+  S7773: [
+    '- Use Number.parseInt and Number.parseFloat for parseInt and parseFloat: always fine.',
+    '- Change isNaN or isFinite to Number.isNaN or Number.isFinite only if the argument is provably already a number',
+    '  (a numeric literal, arithmetic, a Number() result or a value the code has checked with typeof). Otherwise leave that call alone,',
+    '  because the global versions convert their argument and the Number ones do not.'
+  ],
+  S930: [
+    '- Remove only the arguments the called function never uses. If an extra argument has a side effect, change nothing and say why.'
+  ]
+};
+
 export function fixPrompt(issue) {
+  const hints = RULE_HINTS[issue.rule.split(':').at(-1)] ?? [];
   return [
     'Fix exactly one SonarQube issue in this repository.',
     '',
@@ -51,6 +64,7 @@ export function fixPrompt(issue) {
     '- Edit only that file, and its tests if the fix needs them. Never remove or weaken a test.',
     '- Do not silence the issue: no NOSONAR comments, rule exclusions or SonarQube settings changes.',
     '- Do not commit, push, install packages or use the network.',
+    ...hints,
     '- If you cannot fix it safely, change nothing and say why.'
   ].join('\n');
 }

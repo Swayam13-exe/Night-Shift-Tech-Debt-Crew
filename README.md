@@ -19,6 +19,28 @@ Each role is a step of an Omega workflow, so every handoff is written to the log
 The planner takes an issue only if all of these hold: not a security or blocker issue; effort within
 `MAX_EFFORT_MINUTES`; a source file that is not a test, generated, vendored or sensitive (auth, secrets,
 payments, CI, config); and the file has tests, or the rule is a mechanical one such as an unused import.
+If `RULE_ALLOWLIST` is set, any other rule is skipped with the reason "rule is not on the allowlist for this target"
+and listed under Skipped in the report. `S7773` (Number static methods) is never treated as mechanical: it needs tests.
+
+## Your fork, base branch and commit style
+
+- `TARGET_GITHUB_REPO` must belong to `FORK_OWNER`, or the crew will not start. Before any push or pull request the
+  crew also asks GitHub who owns the base repository and refuses unless it is `FORK_OWNER`, so nothing is opened
+  against an upstream project.
+- `TARGET_BASE_BRANCH` (default `main`) is the base of every fix branch and pull request.
+- Commit messages and pull request titles are conventional: `fix: resolve S930 in lib/a.js`, or `refactor: ...` for
+  restyling rules such as S7773.
+
+## Tests: baseline and environment
+
+Before anything is changed, the crew runs `TARGET_TEST_COMMAND` once on a clean checkout of the base branch and saves
+the names of the failing tests in `state.json` (`baseline:tests`; a resumed run does not repeat it). A fix passes the
+tests when it adds no failure beyond that baseline. A failing run that names no test counts as a failure, and a run
+whose output mentions `tmp-N` is repeated once. Tests are read from `node --test` spec or TAP output; two tests
+with the same name in different files are treated as one.
+
+`TARGET_TEST_ENV` (comma separated `KEY=VALUE`) is set for the test child process only: never for setup, the worker
+or global git settings.
 
 A fix is refused if the worker changed other source files, deleted a file, removed lines from a test or added
 `NOSONAR`. If SonarQube cannot analyse the branch, the fix stays on a local `crew/*` branch for you to look at.
@@ -29,7 +51,8 @@ You need Node.js 22.18 or later, git, and Tirion signed in to a model provider.
 
 1. `npm ci --ignore-scripts`
 2. Copy `.env.example` to `.env` and fill it in. `.env` is ignored by git.
-3. Point `TARGET_REPO_DIR` at a local clone of a **separate** repository, and `TARGET_GITHUB_REPO` at it on GitHub.
+3. Point `TARGET_REPO_DIR` at a local clone of a **separate** repository, `TARGET_GITHUB_REPO` at your fork of it on
+   GitHub, and `FORK_OWNER` at the account that owns the fork.
 4. On that repository's SonarQube Cloud project:
    - turn **Automatic Analysis** off, so the crew can analyse fix branches;
    - make sure the main branch has been analysed;

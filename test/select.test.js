@@ -36,6 +36,22 @@ test('handles long hostile test sources and paths quickly', () => {
   assert.ok(performance.now() - started < 2000);
 });
 
+test('takes only allowlisted rules, and S7773 needs a test like any other', () => {
+  const allowedRules = ['javascript:S7773', 'javascript:S930'];
+  const { selected, skipped } = selectSafe([
+    candidate('src/cart.js', { key: 'number', rule: 'javascript:S7773' }),
+    candidate('src/cart.js', { key: 'args', rule: 'javascript:S930' }),
+    candidate('src/cart.js', { key: 'regex', rule: 'javascript:S5852' }),
+    candidate('src/cart.js', { key: 'mechanical', rule: 'javascript:S1128' }),
+    candidate('src/lonely.js', { key: 'untested', rule: 'javascript:S7773' })
+  ], { files, readFile, maxMinutes: 15, allowedRules });
+  assert.deepEqual(selected.map((item) => item.key), ['number', 'args']);
+  const reasons = Object.fromEntries(skipped.map((item) => [item.key, item.reason]));
+  assert.match(reasons.regex, /allowlist/);
+  assert.match(reasons.mechanical, /allowlist/);
+  assert.match(reasons.untested, /no tests/);
+});
+
 test('selects only safe issues and gives a reason for each skip', () => {
   const { selected, skipped } = selectSafe([
     candidate('src/cart.js'),

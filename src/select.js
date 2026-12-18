@@ -9,7 +9,7 @@ const GENERATED = /(?:(?:^|\/)(?:vendor|dist|build|node_modules|generated|third_
 const SENSITIVE = /(?:(?:^|\/)(?:\.github|migrations?|infra|deploy)\/|auth|crypt|passw|secret|token|payment|billing|\.config\.)/i;
 // Fixes that cannot change behaviour in a meaningful way, so the build and the
 // analysis are enough to check them even without a test of their own.
-const MECHANICAL_RULES = new Set(['S1116', 'S1128', 'S125', 'S1481', 'S7772', 'S7773']);
+const MECHANICAL_RULES = new Set(['S1116', 'S1128', 'S125', 'S1481', 'S7772']);
 
 function stem(path) {
   return posix.basename(path).replace(/\.[^.]+$/, '');
@@ -32,6 +32,10 @@ export function hasTests(path, files, readFile) {
 }
 
 const RULES = [
+  [
+    (c, { allowedRules }) => allowedRules.length > 0 && !allowedRules.includes(c.rule),
+    () => 'rule is not on the allowlist for this target'
+  ],
   [(c) => c.security, () => 'security issue: needs a person'],
   [(c) => c.severity === 'BLOCKER', () => 'blocker severity: too risky to fix unattended'],
   [(c, { maxMinutes }) => c.minutes > maxMinutes, (c, { maxMinutes }) => `effort is over ${maxMinutes} minutes`],
@@ -47,8 +51,8 @@ const RULES = [
 ];
 
 /** Splits ranked candidates into those safe to fix and those skipped. */
-export function selectSafe(candidates, { files, readFile, maxMinutes }) {
-  const context = { files, readFile, maxMinutes };
+export function selectSafe(candidates, { files, readFile, maxMinutes, allowedRules = [] }) {
+  const context = { files, readFile, maxMinutes, allowedRules };
   const selected = [];
   const skipped = [];
   for (const candidate of candidates) {
