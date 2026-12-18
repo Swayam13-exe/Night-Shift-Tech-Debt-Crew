@@ -1,8 +1,8 @@
-// The verifier's deterministic checks, in order. The first failure wins, and
-// only a result with passed: true may ever become a pull request.
+// The verifier's local checks, in order. The first failure wins, and only a
+// result with passed: true may be pushed as a draft pull request. The quality gate
+// is read later, per pull request (src/review.js), so it is 'not run' here.
 
 import { changedFiles, git } from './git.js';
-import { analyzeBranch } from './scan.js';
 import { run as runProcess } from './proc.js';
 import { looksLikeTmpRace, newFailures, parseFailures } from './testresults.js';
 
@@ -34,13 +34,8 @@ export function swapsNumberGlobals(diff) {
     added.some((line) => new RegExp(String.raw`\bNumber\.${name}\s*\(`).test(line)));
 }
 
-const same = (a) => (b) => a.rule === b.rule && a.path === b.path && a.message === b.message;
-
-/**
- * `baseline` lists the ranked issues of the main branch. `env` must not hold the
- * crew's secrets: the tests run code the worker has edited.
- */
-export async function verifyFix({ issue, baseline, testBaseline = [], worktree, branch, config, sonar, env, rankIssues, analyze = analyzeBranch, run = runProcess }) {
+/** `env` must not hold the crew's secrets: the tests run code the worker has edited. */
+export async function verifyFix({ testBaseline = [], worktree, config, env, run = runProcess }) {
   const result = { passed: false, tests: 'not run', gate: 'not run' };
   const before = (await changedFiles(worktree)).map((file) => file.path);
 
@@ -60,14 +55,7 @@ export async function verifyFix({ issue, baseline, testBaseline = [], worktree, 
   const touched = (await changedFiles(worktree)).filter((file) => file.status !== '??' && !before.includes(file.path));
   if (touched.length > 0) return { ...result, reason: `the tests modified tracked files: ${touched.map((file) => file.path).join(', ')}` };
 
-  const analysis = await analyze({ worktree, branch, config, sonar, env });
-  if (!analysis.analysed) return { ...result, reason: analysis.reason };
-  result.gate = analysis.gate;
-  if (analysis.gate !== 'OK') return { ...result, reason: `the quality gate failed: ${analysis.failed.join(', ')}` };
-
-  const remaining = rankIssues(await sonar.openIssues({ branch }));
-  if (remaining.filter(same(issue)).length >= baseline.filter(same(issue)).length) {
-    return { ...result, reason: 'SonarQube still reports the issue on the fix branch' };
-  }
-  return { ...result, passed: true };
+  const failing = tests.failing ?? [];
+  const summary = `passed: ${failing.length} failing, ${testBaseline.length} in the clean-base baseline, 0 new`;
+  return { ...result, passed: true, summary };
 }

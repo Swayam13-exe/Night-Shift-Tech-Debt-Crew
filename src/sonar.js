@@ -23,11 +23,11 @@ export function createSonarClient({ hostUrl, token, projectKey, organization, fe
 
   return {
     /** Open issues on the main branch, or on `branch` when given. */
-    async openIssues({ branch } = {}) {
+    async openIssues({ branch, pullRequest } = {}) {
       const issues = [];
       for (let page = 1; (page - 1) * PAGE_SIZE < RESULT_LIMIT; page += 1) {
         const body = await get('/api/issues/search', {
-          componentKeys: projectKey, organization, branch, resolved: false, ps: PAGE_SIZE, p: page
+          componentKeys: projectKey, organization, branch, pullRequest, resolved: false, ps: PAGE_SIZE, p: page
         });
         issues.push(...body.issues);
         if (body.issues.length === 0 || issues.length >= body.paging.total) break;
@@ -39,6 +39,10 @@ export function createSonarClient({ hostUrl, token, projectKey, organization, fe
     },
     async qualityGate(analysisId) {
       return (await get('/api/qualitygates/project_status', { analysisId })).projectStatus;
+    },
+    /** The quality gate of a pull request's analysis, which exists once its checks have run. */
+    async pullRequestGate(pullRequest) {
+      return (await get('/api/qualitygates/project_status', { projectKey, organization, pullRequest })).projectStatus;
     }
   };
 }

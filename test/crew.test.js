@@ -72,10 +72,10 @@ test('stops at the fix limit and lists what was not attempted', async () => {
   assert.match(read(result.reportFile), /Approved but not attempted\n\n- javascript:S1128 in src\/b\.js/);
 });
 
-test('opens nothing when the gate fails and keeps unanalysed fixes for a person', async () => {
+test('opens nothing when local tests fail and labels a fix whose tests did not run unverified', async () => {
   const verdicts = {
-    a: { passed: false, tests: 'passed', gate: 'ERROR', reason: 'the quality gate failed: new_coverage' },
-    b: { passed: false, tests: 'passed', gate: 'not run', reason: 'branch analysis refused' }
+    a: { passed: false, tests: 'failed', gate: 'not run', reason: 'the tests failed, beyond the baseline: x' },
+    b: { passed: false, tests: 'not run', gate: 'not run', reason: 'the test runner could not start' }
   };
   const published = [];
   const { result } = await fakeCrew(tempDir(), {
@@ -86,8 +86,36 @@ test('opens nothing when the gate fails and keeps unanalysed fixes for a person'
   });
   const report = read(result.reportFile);
   assert.equal(published.length, 0);
-  assert.match(report, /src\/a\.js: the quality gate failed: new_coverage/);
-  assert.match(report, /local branch `crew\/b` \(src\/b\.js\), no pull request: branch analysis refused/);
+  assert.match(report, /src\/a\.js: the tests failed, beyond the baseline: x/);
+  assert.match(report, /- unverified: javascript:S1128 in src\/b\.js: the test runner could not start/);
+  assert.match(report, /Unverified, look at local branch `crew\/b`/);
+});
+
+test('does not count unverified fixes toward MAX_FIXES and leaves no ready pull request for them', async () => {
+  const outcomes = {
+    a: { status: 'unverified', url: 'https://github.example/pr/a', tests: 'passed', gate: 'not run', reason: 'the checks did not finish' },
+    b: { status: 'pull_request', url: 'https://github.example/pr/b', tests: 'passed', gate: 'not run' }
+  };
+  const { result, calls } = await fakeCrew(tempDir(), {
+    issues: [issue('a', 'src/a.js'), issue('b', 'src/b.js'), issue('d', 'src/d.js')],
+    config: { maxFixes: 1 },
+    workspace: { publish: async ({ issue: item }) => outcomes[item.key] ?? { status: 'pull_request', url: 'ready', tests: 'passed', gate: 'OK' } }
+  });
+  assert.equal(read(calls), 'fix a\nfix b\nfix d\n');
+  assert.match(result.stopReason, /limit of 1 fixes/);
+  const report = read(result.reportFile);
+  assert.match(report, /unverified: javascript:S1128 in src\/a\.js: the checks did not finish/);
+  assert.match(report, /unverified: javascript:S1128 in src\/b\.js: the tests or the quality gate did not run/);
+  assert.doesNotMatch(report, /Review and merge: https:\/\/github\.example\/pr\/[ab]\b/);
+  assert.match(report, /Review and merge: ready/);
+});
+
+test('reports a closed pull request and its deleted branch as failed', async () => {
+  const { result } = await fakeCrew(tempDir(), {
+    config: { maxFixes: 1 },
+    workspace: { publish: async () => ({ status: 'failed', url: 'https://github.example/pr/a', tests: 'passed', gate: 'ERROR', reason: 'the quality gate failed: new_coverage', closed: true, branchDeleted: true }) }
+  });
+  assert.match(read(result.reportFile), /new_coverage \(tests passed, gate ERROR; pull request closed, fix branch deleted: https:\/\/github\.example\/pr\/a\)/);
 });
 
 test('records a broken fix or publish and carries on', async () => {
@@ -104,7 +132,7 @@ test('records a broken fix or publish and carries on', async () => {
   });
   const report = read(result.reportFile);
   assert.match(report, /src\/a\.js: worktree exploded/);
-  assert.match(report, /verified, but no pull request: GitHub answered 403/);
+  assert.match(report, /could not be reviewed: GitHub answered 403/);
 });
 
 test('skips issues that already have a pull request or share a file', async () => {

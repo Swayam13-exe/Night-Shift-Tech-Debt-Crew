@@ -38,7 +38,7 @@ export async function fakeCrew(runsDir, { issues = ISSUES, config = {}, workspac
         return { committed: true };
       },
       verify: async () => ({ passed: true, tests: 'passed', gate: 'OK' }),
-      publish: async ({ issue: item }) => `https://github.example/pr/${item.key}`,
+      publish: async ({ issue: item }) => ({ status: 'pull_request', url: `https://github.example/pr/${item.key}`, tests: 'passed', gate: 'OK' }),
       ...workspace
     }
   });

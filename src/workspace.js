@@ -8,12 +8,12 @@ import { commitFix } from './change.js';
 import { authEnv, changedFiles, git, prepareWorktree, removeWorktree } from './git.js';
 import { run } from './proc.js';
 import { publishFix } from './publish.js';
-import { rankIssues } from './rank.js';
+import { reviewPullRequest } from './review.js';
 import { fixPrompt, runTirion, workerEnv } from './tirion.js';
 import { toolPath } from './tools.js';
 import { runTests, verifyFix } from './verify.js';
 
-export function createWorkspace({ config, sonar, github, treesDir, env = process.env, worker = runTirion, verifier = verifyFix, publisher = publishFix, fetchBase }) {
+export function createWorkspace({ config, sonar, github, treesDir, env = process.env, worker = runTirion, verifier = verifyFix, publisher = publishFix, reviewer = reviewPullRequest, fetchBase }) {
   const repoDir = resolve(config.targetRepoDir);
   const baseRef = `origin/${config.targetBaseBranch}`;
   // Setup, tests and git in a worktree never see the crew's secrets.
@@ -77,9 +77,9 @@ export function createWorkspace({ config, sonar, github, treesDir, env = process
       return commitFix({ worktree: dir, issue, before });
     },
 
-    async verify({ issue, baseline, branch, testBaseline }) {
+    async verify({ branch, testBaseline }) {
       const worktree = await reopen(branch);
-      return verifier({ issue, baseline, testBaseline, worktree, branch, config, sonar, env: clean, rankIssues });
+      return verifier({ testBaseline, worktree, config, env: clean });
     },
 
     /** Runs the tests once on the clean base branch and returns the failing ones. */
@@ -98,10 +98,15 @@ export function createWorkspace({ config, sonar, github, treesDir, env = process
       }
     },
 
-    publish({ issue, verification, branch }) {
-      return publisher({
+    /** Pushes to the fork, opens (or reuses) the draft pull request, then reviews it. */
+    async publish({ issue, verification, branch }) {
+      const pr = await publisher({
         github, issue, verification, branch, worktree: treeOf(branch),
         base: config.targetBaseBranch, env: authEnv(config.githubToken, clean)
+      });
+      return reviewer({
+        github, sonar, pr, issue, verification, branch,
+        required: config.requiredChecks, timeoutMs: config.checksTimeoutMinutes * 60_000
       });
     }
   };

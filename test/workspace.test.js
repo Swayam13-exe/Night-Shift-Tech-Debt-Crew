@@ -18,7 +18,7 @@ async function setup({ config = {}, ...overrides } = {}) {
   const workspace = createWorkspace({
     config: {
       targetRepoDir: repo, targetBaseBranch: 'main', targetSetupCommand: 'node --version', fixTimeoutSeconds: 60,
-      githubToken: 'fake', sonarToken: 'fake', sonarOrganization: 'o', sonarProjectKey: 'p', vortexCloud: 'eu', ...config
+      githubToken: 'fake', requiredChecks: ['ubuntu'], checksTimeoutMinutes: 2, sonarToken: 'fake', sonarOrganization: 'o', sonarProjectKey: 'p', vortexCloud: 'eu', ...config
     },
     treesDir: mkdtempSync(join(tmpdir(), 'trees-')),
     env: { ...process.env, GITHUB_TOKEN: 'fake' },
@@ -34,7 +34,11 @@ async function setup({ config = {}, ...overrides } = {}) {
     },
     publisher: async (options) => {
       seen.publisher = options;
-      return 'url';
+      return { number: 7, url: 'url', draft: true };
+    },
+    reviewer: async (options) => {
+      seen.reviewer = options;
+      return { status: 'pull_request', url: 'url' };
     },
     ...overrides
   });
@@ -63,7 +67,8 @@ test('reads the base branch, fixes in a worktree and reopens it to verify', asyn
   await workspace.verify({ issue, baseline: [], branch });
   assert.equal(await git(seen.verifier.worktree, ['log', '-1', '--format=%s']), 'fix: resolve S1128 in src/a.js\n');
 
-  assert.equal(await workspace.publish({ issue, verification: {}, branch }), 'url');
+  assert.deepEqual(await workspace.publish({ issue, verification: {}, branch }), { status: 'pull_request', url: 'url' });
+  assert.deepEqual([seen.reviewer.pr.number, seen.reviewer.required, seen.reviewer.timeoutMs], [7, ['ubuntu'], 120_000]);
   assert.ok(seen.publisher.env.GIT_CONFIG_VALUE_0);
 });
 

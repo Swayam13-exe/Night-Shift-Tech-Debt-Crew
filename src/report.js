@@ -52,16 +52,18 @@ export function renderReport(facts, summary) {
   const line = (item) => `- ${item.rule} in ${item.path}`;
   const approval = [
     ...facts.opened.map((item) => `- Review and merge: ${item.url}`),
-    ...facts.unverified.map((item) => `- Look at local branch \`${item.branch}\` (${item.path}), no pull request: ${item.reason}`)
+    ...facts.unverified.map((item) => `- Unverified, look at ${item.url ?? `local branch \`${item.branch}\``} (${item.path}): ${item.reason}`)
   ];
+  const closed = (item) => (item.closed ? `; pull request closed${item.branchDeleted ? ', fix branch deleted' : ', fix branch kept'}: ${item.url}` : '');
   return [
     `# Night crew report, run ${facts.runId}`,
     '',
     `Ended because ${facts.stopReason}. Gemini requests today: ${facts.geminiRequests}.`,
     '',
     ...(summary ? ['## Summary (written by Gemini; the lists below come from the log)', '', summary.trim(), ''] : []),
-    ...section('Fixed, pull request opened', facts.opened.map((item) => `${line(item)}: ${item.url} (tests ${item.tests}, gate ${item.gate})`)),
-    ...section('Failed', facts.failed.map((item) => `${line(item)}: ${item.reason} (tests ${item.tests}, gate ${item.gate})`)),
+    ...section('Fixed, pull request ready for review', facts.opened.map((item) => `${line(item)}: ${item.url} (tests ${item.tests}, gate ${item.gate})`)),
+    ...section('Unverified (tests or gate did not run; not counted as fixes)', facts.unverified.map((item) => `- unverified: ${item.rule} in ${item.path}: ${item.reason} (tests ${item.tests}, gate ${item.gate})`)),
+    ...section('Failed', facts.failed.map((item) => `${line(item)}: ${item.reason} (tests ${item.tests}, gate ${item.gate}${closed(item)})`)),
     ...section('Quality gate', [gateLine(facts)]),
     ...section('Needs your approval', approval),
     ...section('Skipped', skippedLines(facts.skipped)),

@@ -14,7 +14,9 @@ const NUMBERS = {
   GEMINI_RPD: { key: 'geminiRpd', fallback: 500, min: 1 },
   GEMINI_MAX_RETRIES: { key: 'geminiMaxRetries', fallback: 4, min: 0 },
   MAX_EFFORT_MINUTES: { key: 'maxEffortMinutes', fallback: 15, min: 1 },
-  FIX_TIMEOUT_SECONDS: { key: 'fixTimeoutSeconds', fallback: 900, min: 60 }
+  FIX_TIMEOUT_SECONDS: { key: 'fixTimeoutSeconds', fallback: 900, min: 60 },
+  // How long to wait for a pull request's required checks before calling the fix unverified.
+  CHECKS_TIMEOUT_MINUTES: { key: 'checksTimeoutMinutes', fallback: 10, min: 1 }
 };
 
 const TEXT = {
@@ -29,6 +31,8 @@ const TEXT = {
   TARGET_TEST_ENV: { key: 'targetTestEnv' },
   // Rule keys separated by commas. Empty means every rule the planner's checks allow.
   RULE_ALLOWLIST: { key: 'ruleAllowlist' },
+  // Names (or parts of names, any case) of the checks a pull request must pass, separated by commas.
+  REQUIRED_CHECKS: { key: 'requiredChecks', fallback: 'sonar,commit,eslint,ubuntu' },
   SONAR_TOKEN: { key: 'sonarToken' },
   SONAR_PROJECT_KEY: { key: 'sonarProjectKey' },
   SONAR_HOST_URL: { key: 'sonarHostUrl', fallback: 'https://sonarcloud.io' },
@@ -85,6 +89,8 @@ export function loadConfig(env = process.env) {
   }
   config.targetTestEnv = Object.freeze(parseTestEnv(config.targetTestEnv));
   config.ruleAllowlist = Object.freeze((config.ruleAllowlist ?? '').split(',').map((item) => item.trim()).filter(Boolean));
+  config.requiredChecks = Object.freeze(config.requiredChecks.split(',').map((item) => item.trim()).filter(Boolean));
+  if (config.requiredChecks.length === 0) throw new Error('REQUIRED_CHECKS must name at least one check');
   const owner = config.targetGithubRepo.split('/')[0];
   if (owner.toLowerCase() !== config.forkOwner.toLowerCase()) {
     throw new Error('TARGET_GITHUB_REPO must belong to FORK_OWNER: pull requests are only opened in your own fork');

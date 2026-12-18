@@ -42,7 +42,8 @@ export async function runCrew({ config, run, journal, provider, gate, sonar, git
   const { state } = run;
   const deadline = now() + config.maxRunHours * 3_600_000;
   const doneKeys = () => Object.keys(state.steps).filter((key) => key.startsWith('done:'));
-  const attempts = () => doneKeys().filter((key) => state.steps[key].status !== 'skipped').length;
+  // Skipped and unverified fixes are not verified fixes, so they do not use up MAX_FIXES.
+  const attempts = () => doneKeys().filter((key) => !['skipped', 'unverified'].includes(state.steps[key].status)).length;
 
   /** Runs one workflow and logs who handed to whom. */
   async function handoff(id, steps, { tools = [], agents = [], input = id } = {}) {
@@ -126,16 +127,21 @@ export async function runCrew({ config, run, journal, provider, gate, sonar, git
     const { tests, gate: qualityGate, reason } = verification;
     if (verification.skipped) return { status: 'skipped', reason: verification.reason, tests, gate: qualityGate, branch };
     if (!verification.passed) {
-      // Tests passed but SonarQube gave no verdict: a person can still look.
-      const status = tests === 'passed' && qualityGate === 'not run' ? 'unverified' : 'failed';
+      // Tests that did not run leave the fix unverified; tests that ran and failed are a failure.
+      const status = tests === 'failed' ? 'failed' : 'unverified';
       return { status, reason, tests, gate: qualityGate, branch };
     }
+    let outcome;
     try {
-      const url = await workspace.publish({ issue, verification, branch });
-      return { status: 'pull_request', url, tests, gate: qualityGate, branch };
+      outcome = await workspace.publish({ issue, verification, branch });
     } catch (error) {
-      return { status: 'unverified', reason: `verified, but no pull request: ${error.message}`, tests, gate: qualityGate, branch };
+      return { status: 'unverified', reason: `tests passed locally, but the pull request could not be reviewed: ${error.message}`, tests, gate: qualityGate, branch };
     }
+    // Only a run whose tests and gate both ran and passed may leave a ready pull request.
+    if (outcome.status === 'pull_request' && (outcome.tests !== 'passed' || outcome.gate !== 'OK')) {
+      return { ...outcome, status: 'unverified', reason: 'the tests or the quality gate did not run', branch };
+    }
+    return { ...outcome, branch };
   }
 
   async function handle(issue, cycle) {
@@ -149,7 +155,7 @@ export async function runCrew({ config, run, journal, provider, gate, sonar, git
     });
     const verifier = define('verifier', async () => {
       const outcome = await run.step(`done:${issue.key}`, async () => {
-        const verdict = await judge(issue, branch, cycle).catch(broken);
+        const verdict = await judge(issue, branch, cycle).catch((error) => ({ ...broken(error), status: 'unverified', branch }));
         return { key: issue.key, rule: issue.rule, path: issue.path, ...verdict, reason: verdict.reason && scrub(verdict.reason) };
       });
       const detail = outcome.url ?? outcome.reason ?? '';
