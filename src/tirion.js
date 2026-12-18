@@ -12,6 +12,12 @@ const TAIL = 4000;
 // Tirion trust settings committed in the target repository.
 const WITHHELD = /^(?:SONAR_|GITHUB_TOKEN$|GH_TOKEN$|GEMINI_API_KEY$|GOOGLE_API_KEY$|TIRION_TRUST_|TIRION_VORTEX_)/i;
 
+/** Shortens text for the log or report by cutting the end, so the beginning stays. */
+export function clip(text, max = 500) {
+  const value = String(text ?? '');
+  return value.length <= max ? value : `${value.slice(0, max)}…`;
+}
+
 export function workerEnv(env, vortex) {
   const clean = Object.fromEntries(Object.entries(env).filter(([name]) => !WITHHELD.test(name)));
   if (vortex) {
@@ -64,6 +70,7 @@ export function fixPrompt(issue) {
     '- Edit only that file, and its tests if the fix needs them. Never remove or weaken a test.',
     '- Do not silence the issue: no NOSONAR comments, rule exclusions or SonarQube settings changes.',
     '- Do not commit, push, install packages or use the network.',
+    '- Do not run tests, linters or any shell command. The crew runs the tests itself; only read and edit files.',
     ...hints,
     '- If you cannot fix it safely, change nothing and say why.'
   ].join('\n');
@@ -98,7 +105,8 @@ export function runTirion({ prompt, worktree, workDir, timeoutSeconds, vortex, e
     let answer = '';
     let diagnostics = '';
     child.stdout.on('data', (chunk) => { answer = (answer + chunk).slice(-TAIL); });
-    child.stderr.on('data', (chunk) => { diagnostics = (diagnostics + chunk).slice(-TAIL); });
+    // The start of an error names what failed, so keep the start and drop the end.
+    child.stderr.on('data', (chunk) => { diagnostics = (diagnostics + chunk).slice(0, TAIL); });
     const finish = (exitCode, error) => {
       clearTimeout(backstop);
       done({

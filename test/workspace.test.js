@@ -76,6 +76,11 @@ test('reports a failed worker or setup instead of committing', async () => {
   const failed = await setup({ worker: async () => ({ ok: false, exitCode: 1, classification: null, diagnostics: 'needs approval' }) });
   assert.match((await failed.workspace.fix({ issue, branch })).reason, /Tirion exited 1 \(no result\): needs approval/);
 
+  const long = await setup({ worker: async () => ({ ok: false, exitCode: 1, classification: 'permission_fail', diagnostics: `permission shell "npm test" ${'x'.repeat(2000)} tail-end` }) });
+  const reason = (await long.workspace.fix({ issue, branch })).reason;
+  assert.match(reason, /\(permission_fail\): permission shell "npm test" x/);
+  assert.doesNotMatch(reason, /tail-end/);
+
   const broken = await setup({ config: { targetSetupCommand: 'node -e "process.exit(1)"' } });
   await assert.rejects(broken.workspace.fix({ issue, branch }), /setup command failed/);
 });

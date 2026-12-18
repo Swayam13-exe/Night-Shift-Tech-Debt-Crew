@@ -9,7 +9,7 @@ import { authEnv, changedFiles, git, prepareWorktree, removeWorktree } from './g
 import { run } from './proc.js';
 import { publishFix } from './publish.js';
 import { reviewPullRequest } from './review.js';
-import { fixPrompt, runTirion, workerEnv } from './tirion.js';
+import { clip, fixPrompt, runTirion, workerEnv } from './tirion.js';
 import { toolPath } from './tools.js';
 import { runTests, verifyFix } from './verify.js';
 
@@ -71,7 +71,7 @@ export function createWorkspace({ config, sonar, github, treesDir, env = process
         timeoutSeconds: config.fixTimeoutSeconds, vortex, env
       });
       if (!result.ok) {
-        const detail = result.diagnostics.slice(-300);
+        const detail = clip(result.diagnostics, 500);
         return { committed: false, reason: `Tirion exited ${result.exitCode} (${result.classification ?? 'no result'}): ${detail}` };
       }
       return commitFix({ worktree: dir, issue, before });

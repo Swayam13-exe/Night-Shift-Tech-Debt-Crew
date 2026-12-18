@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { branchFor, parseVeto } from '../src/crew.js';
+import { REPORTER, branchFor, parseVeto } from '../src/crew.js';
 import { fakeCrew, issue } from './fake-crew.js';
 
 const tempDir = () => mkdtempSync(join(tmpdir(), 'crew-'));
@@ -62,13 +62,14 @@ test('counts a fix the verifier skips as skipped, not as an attempt, and logs it
   });
   assert.match(read(result.reportFile), /isNaN\/isFinite swap changes behavior for non-numbers: 2/);
   assert.match(read(journal.logFile), /isNaN\/isFinite swap/);
-  assert.doesNotMatch(result.stopReason, /limit of 1 fixes/);
+  assert.doesNotMatch(result.stopReason, /limit of 1 verified fixes/);
 });
 
 test('stops at the fix limit and lists what was not attempted', async () => {
   const { result, calls } = await fakeCrew(tempDir(), { config: { maxFixes: 1 } });
   assert.equal(read(calls), 'fix a\n');
-  assert.match(result.stopReason, /limit of 1 fixes/);
+  assert.match(result.stopReason, /limit of 1 verified fixes/);
+  assert.match(read(result.reportFile), /Verified fixes: 1\. Attempts: 1\./);
   assert.match(read(result.reportFile), /Approved but not attempted\n\n- javascript:S1128 in src\/b\.js/);
 });
 
@@ -102,12 +103,29 @@ test('does not count unverified fixes toward MAX_FIXES and leaves no ready pull 
     workspace: { publish: async ({ issue: item }) => outcomes[item.key] ?? { status: 'pull_request', url: 'ready', tests: 'passed', gate: 'OK' } }
   });
   assert.equal(read(calls), 'fix a\nfix b\nfix d\n');
-  assert.match(result.stopReason, /limit of 1 fixes/);
+  assert.match(result.stopReason, /limit of 1 verified fixes/);
   const report = read(result.reportFile);
   assert.match(report, /unverified: javascript:S1128 in src\/a\.js: the checks did not finish/);
   assert.match(report, /unverified: javascript:S1128 in src\/b\.js: the tests or the quality gate did not run/);
   assert.doesNotMatch(report, /Review and merge: https:\/\/github\.example\/pr\/[ab]\b/);
   assert.match(report, /Review and merge: ready/);
+});
+
+test('MAX_ATTEMPTS ends a run of failed attempts, and the end reason does not claim a fix', async () => {
+  const { result } = await fakeCrew(tempDir(), {
+    config: { maxFixes: 5, maxAttempts: 2 },
+    workspace: { fix: async () => ({ committed: false, reason: 'Tirion exited 1 (permission_fail): permission shell "npm test"' }) }
+  });
+  assert.match(result.stopReason, /limit of 2 attempts was reached \(0 verified\)/);
+  assert.doesNotMatch(result.stopReason, /fixes/);
+  assert.match(read(result.reportFile), /Verified fixes: 0\. Attempts: 2\./);
+  assert.match(read(result.reportFile), /permission shell "npm test"/);
+});
+
+test('asks Gemini for the facts of the run only, with no time of day', () => {
+  assert.doesNotMatch(REPORTER, /^Summarise last night/);
+  assert.match(REPORTER, /Never mention a time of day/);
+  assert.match(REPORTER, /only facts stated in the log/);
 });
 
 test('reports a closed pull request and its deleted branch as failed', async () => {

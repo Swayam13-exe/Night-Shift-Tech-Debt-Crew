@@ -23,7 +23,7 @@ export async function fakeCrew(runsDir, { issues = ISSUES, config = {}, workspac
   const journal = createJournal(run.dir);
   const calls = join(runsDir, 'calls.txt');
   const result = await runCrew({
-    config: { maxFixes: 5, maxCycles: 0, maxRunHours: 1, maxEffortMinutes: 15, ...config },
+    config: { maxFixes: 5, maxAttempts: 10, maxCycles: 0, maxRunHours: 1, maxEffortMinutes: 15, ...config },
     run,
     journal,
     provider: scriptedModel({ id: 'scripted', turns: turns ?? Array(20).fill(reply) }),

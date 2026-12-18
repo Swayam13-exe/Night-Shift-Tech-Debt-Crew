@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { fixPrompt, runTirion, workerArgs, workerEnv } from '../src/tirion.js';
+import { clip, fixPrompt, runTirion, workerArgs, workerEnv } from '../src/tirion.js';
 
 const env = {
   PATH: 'p', SONAR_TOKEN: 's', GITHUB_TOKEN: 'g', GEMINI_API_KEY: 'k', GOOGLE_API_KEY: 'k',
@@ -25,6 +25,12 @@ test('never lets a run wait for approval', () => {
   const args = workerArgs({ taskFile: 't', resultFile: 'r', worktree: 'w', timeoutSeconds: 900 });
   assert.equal(args[args.indexOf('--prompt-permission-mode') + 1], 'fail-on-ask');
   assert.ok(!args.includes('--allow-network'));
+});
+
+test('tells the worker not to run tests, linters or shell commands', () => {
+  const prompt = fixPrompt({ rule: 'javascript:S7773', path: 'src/a.js', line: 1, message: 'm' });
+  assert.match(prompt, /Do not run tests, linters or any shell command/);
+  assert.match(prompt, /The crew runs the tests itself/);
 });
 
 test('quotes the issue message as data', () => {
@@ -50,6 +56,18 @@ test('reports the exit code and result classification', async () => {
   const result = await runTirion(options);
   assert.deepEqual([result.ok, result.classification, result.answer], [true, 'success', 'fixed']);
   assert.equal(readFileSync(join(dir, 'work', 'task.md'), 'utf8'), 'do it\n');
+});
+
+test('keeps the beginning of a long error and cuts its end', async () => {
+  assert.equal(clip('short', 10), 'short');
+  assert.equal(clip('permission shell "npm test" and a long tail', 10), 'permission…');
+  const { options } = fakeWorker(`
+    console.error('permission kind=shell target="npm test" ' + 'x'.repeat(10000));
+    process.exit(1);
+  `);
+  const failed = await runTirion(options);
+  assert.ok(failed.diagnostics.startsWith('permission kind=shell target="npm test" '));
+  assert.ok(failed.diagnostics.length <= 4000);
 });
 
 test('turns a failed or missing worker into a result', async () => {

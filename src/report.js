@@ -4,7 +4,7 @@ function steps(state, prefix) {
   return Object.entries(state.steps).filter(([key]) => key.startsWith(prefix)).map(([, value]) => value);
 }
 
-export function collectFacts(state, { stopReason, geminiRequests }) {
+export function collectFacts(state, { stopReason, geminiRequests, fixes = 0, attempts = 0 }) {
   const done = steps(state, 'done:');
   const of = (status) => done.filter((item) => item.status === status);
   const skipped = [
@@ -19,6 +19,8 @@ export function collectFacts(state, { stopReason, geminiRequests }) {
     runId: state.runId,
     stopReason,
     geminiRequests,
+    fixes,
+    attempts,
     opened: of('pull_request'),
     unverified: of('unverified'),
     failed: of('failed'),
@@ -58,7 +60,7 @@ export function renderReport(facts, summary) {
   return [
     `# Night crew report, run ${facts.runId}`,
     '',
-    `Ended because ${facts.stopReason}. Gemini requests today: ${facts.geminiRequests}.`,
+    `Ended because ${facts.stopReason}. Verified fixes: ${facts.fixes}. Attempts: ${facts.attempts}. Gemini requests today: ${facts.geminiRequests}.`,
     '',
     ...(summary ? ['## Summary (written by Gemini; the lists below come from the log)', '', summary.trim(), ''] : []),
     ...section('Fixed, pull request ready for review', facts.opened.map((item) => `${line(item)}: ${item.url} (tests ${item.tests}, gate ${item.gate})`)),

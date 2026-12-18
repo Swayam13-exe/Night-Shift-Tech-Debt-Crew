@@ -78,7 +78,8 @@ To run it every night, have cron or Windows Task Scheduler call `npm start` in t
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `MAX_FIXES` | 5 | Fixes attempted in one run |
+| `MAX_FIXES` | 5 | Verified fixes (ready pull requests) before the run stops |
+| `MAX_ATTEMPTS` | 10 | Attempts, failed and unverified ones included, before the run stops |
 | `MAX_CYCLES` | 0 | Scout-to-verify rounds; 0 means no limit |
 | `MAX_RUN_HOURS` | 8 | No new fix starts after this long |
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | The model, changeable without code changes |

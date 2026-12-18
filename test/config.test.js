@@ -17,6 +17,7 @@ test('fills in defaults', () => {
   const config = loadConfig(base);
   assert.equal(config.geminiModel, DEFAULT_MODEL);
   assert.equal(config.maxFixes, 5);
+  assert.equal(config.maxAttempts, 10);
   assert.equal(config.geminiRpd, 500);
   assert.ok(config.geminiRpm < 15);
   assert.equal(config.sonarOrganization, undefined);

@@ -7,6 +7,8 @@ const REQUIRED = ['TARGET_REPO_DIR', 'TARGET_GITHUB_REPO', 'FORK_OWNER', 'SONAR_
 
 const NUMBERS = {
   MAX_FIXES: { key: 'maxFixes', fallback: 5, min: 1 },
+  // Bounds every attempt that was not skipped, verified or not, so failures cannot run up cost.
+  MAX_ATTEMPTS: { key: 'maxAttempts', fallback: 10, min: 1 },
   MAX_CYCLES: { key: 'maxCycles', fallback: 0, min: 0 },
   MAX_RUN_HOURS: { key: 'maxRunHours', fallback: 8, min: 1 },
   // The free tier allows 15 requests a minute, so the crew stays below it.
