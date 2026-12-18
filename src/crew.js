@@ -83,7 +83,7 @@ export async function runCrew({ config, run, journal, provider, gate, sonar, git
           if (key.startsWith('veto:')) value.vetoed.forEach((item) => seen.add(item.key));
         }
         const fresh = state.steps[`scout:${cycle}`].filter((item) => !seen.has(item.key));
-        return selectSafe(fresh, { ...workspace.snapshot(), maxMinutes: config.maxEffortMinutes });
+        return selectSafe(fresh, { ...workspace.snapshot(), maxMinutes: config.maxEffortMinutes, allowedRules: config.ruleAllowlist });
       });
       for (const item of plan.skipped) journal.record('planner', 'skip', `Skipped ${item.path} (${item.key}): ${item.reason}`);
       journal.record('planner', 'rules', `Rules approved ${plan.selected.length}, skipped ${plan.skipped.length}`);
@@ -120,8 +120,11 @@ export async function runCrew({ config, run, journal, provider, gate, sonar, git
   async function judge(issue, branch, cycle) {
     const fixed = state.steps[`fix:${issue.key}`];
     if (!fixed.committed) return { status: 'failed', reason: fixed.reason, tests: 'not run', gate: 'not run' };
-    const verification = await workspace.verify({ issue, baseline: state.steps[`scout:${cycle}`], branch });
+    const verification = await workspace.verify({
+      issue, baseline: state.steps[`scout:${cycle}`], branch, testBaseline: state.steps['baseline:tests']?.failing
+    });
     const { tests, gate: qualityGate, reason } = verification;
+    if (verification.skipped) return { status: 'skipped', reason: verification.reason, tests, gate: qualityGate, branch };
     if (!verification.passed) {
       // Tests passed but SonarQube gave no verdict: a person can still look.
       const status = tests === 'passed' && qualityGate === 'not run' ? 'unverified' : 'failed';
@@ -163,7 +166,15 @@ export async function runCrew({ config, run, journal, provider, gate, sonar, git
     journal.record('planner', 'skip', `Skipped ${issue.path} (${issue.key}): ${reason}`);
   }
 
+  /** Runs the target's tests once on the clean base, before anything is changed. */
+  async function recordTestBaseline() {
+    if (!workspace.testBaseline) return;
+    const baseline = await run.step('baseline:tests', () => workspace.testBaseline());
+    journal.record('crew', 'baseline', `Clean base has ${baseline.failing.length} failing tests, which a fix may not add to`);
+  }
+
   async function work() {
+    await recordTestBaseline();
     for (let cycle = state.cycle ?? 1; ; cycle += 1) {
       state.cycle = cycle;
       run.save();

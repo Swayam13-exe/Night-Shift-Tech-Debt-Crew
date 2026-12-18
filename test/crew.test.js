@@ -29,6 +29,42 @@ test('hands work from role to role and reports it', async () => {
   assert.equal(run.state.status, 'finished');
 });
 
+test('records the test baseline once, before any fix, and hands it to the verifier', async () => {
+  const runsDir = tempDir();
+  const order = [];
+  const seen = [];
+  const workspace = {
+    testBaseline: async () => {
+      order.push('baseline');
+      return { failing: ['test/unit/auth.test.js'] };
+    },
+    fix: async () => {
+      order.push('fix');
+      return { committed: true };
+    },
+    verify: async ({ testBaseline }) => {
+      seen.push(testBaseline);
+      return { passed: true, tests: 'passed', gate: 'OK' };
+    }
+  };
+  const first = await fakeCrew(runsDir, { workspace, config: { maxFixes: 1 } });
+  assert.deepEqual(order, ['baseline', 'fix']);
+  assert.deepEqual(seen, [['test/unit/auth.test.js']]);
+  assert.deepEqual(first.run.state.steps['baseline:tests'], { failing: ['test/unit/auth.test.js'] });
+  const second = await fakeCrew(tempDir(), { workspace, config: { ruleAllowlist: ['javascript:S930'] } });
+  assert.match(read(second.result.reportFile), /rule is not on the allowlist for this target/);
+});
+
+test('counts a fix the verifier skips as skipped, not as an attempt, and logs it', async () => {
+  const { result, journal } = await fakeCrew(tempDir(), {
+    config: { maxFixes: 1 },
+    workspace: { verify: async () => ({ passed: false, skipped: true, tests: 'not run', gate: 'not run', reason: 'isNaN/isFinite swap changes behavior for non-numbers' }) }
+  });
+  assert.match(read(result.reportFile), /isNaN\/isFinite swap changes behavior for non-numbers: 2/);
+  assert.match(read(journal.logFile), /isNaN\/isFinite swap/);
+  assert.doesNotMatch(result.stopReason, /limit of 1 fixes/);
+});
+
 test('stops at the fix limit and lists what was not attempted', async () => {
   const { result, calls } = await fakeCrew(tempDir(), { config: { maxFixes: 1 } });
   assert.equal(read(calls), 'fix a\n');

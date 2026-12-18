@@ -5,13 +5,13 @@ import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { commitFix } from './change.js';
-import { authEnv, changedFiles, git, prepareWorktree } from './git.js';
+import { authEnv, changedFiles, git, prepareWorktree, removeWorktree } from './git.js';
 import { run } from './proc.js';
 import { publishFix } from './publish.js';
 import { rankIssues } from './rank.js';
 import { fixPrompt, runTirion, workerEnv } from './tirion.js';
 import { toolPath } from './tools.js';
-import { verifyFix } from './verify.js';
+import { runTests, verifyFix } from './verify.js';
 
 export function createWorkspace({ config, sonar, github, treesDir, env = process.env, worker = runTirion, verifier = verifyFix, publisher = publishFix, fetchBase }) {
   const repoDir = resolve(config.targetRepoDir);
@@ -77,9 +77,25 @@ export function createWorkspace({ config, sonar, github, treesDir, env = process
       return commitFix({ worktree: dir, issue, before });
     },
 
-    async verify({ issue, baseline, branch }) {
+    async verify({ issue, baseline, branch, testBaseline }) {
       const worktree = await reopen(branch);
-      return verifier({ issue, baseline, worktree, branch, config, sonar, env: clean, rankIssues });
+      return verifier({ issue, baseline, testBaseline, worktree, branch, config, sonar, env: clean, rankIssues });
+    },
+
+    /** Runs the tests once on the clean base branch and returns the failing ones. */
+    async testBaseline() {
+      const dir = join(treesDir, 'baseline');
+      await removeWorktree(repoDir, dir);
+      await git(repoDir, ['worktree', 'add', '--force', '--detach', dir, baseRef]);
+      try {
+        await setup(dir);
+        const tests = await runTests({ config, worktree: dir, env: clean });
+        if (tests.timedOut) throw new Error('the baseline test run timed out');
+        if (!tests.ok && tests.failing === null) throw new Error('the baseline tests failed without naming a failing test');
+        return { failing: tests.failing };
+      } finally {
+        await removeWorktree(repoDir, dir);
+      }
     },
 
     publish({ issue, verification, branch }) {
