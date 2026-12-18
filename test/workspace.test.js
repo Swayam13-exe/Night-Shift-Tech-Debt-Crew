@@ -61,7 +61,7 @@ test('reads the base branch, fixes in a worktree and reopens it to verify', asyn
 
   rmSync(seen.verifier.worktree, { recursive: true, force: true });
   await workspace.verify({ issue, baseline: [], branch });
-  assert.equal(await git(seen.verifier.worktree, ['log', '-1', '--format=%s']), 'Fix javascript:S1128 in src/a.js\n');
+  assert.equal(await git(seen.verifier.worktree, ['log', '-1', '--format=%s']), 'fix: resolve S1128 in src/a.js\n');
 
   assert.equal(await workspace.publish({ issue, verification: {}, branch }), 'url');
   assert.ok(seen.publisher.env.GIT_CONFIG_VALUE_0);

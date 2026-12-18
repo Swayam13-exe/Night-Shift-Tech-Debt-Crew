@@ -5,6 +5,19 @@ import { TEST_PATH } from './select.js';
 
 const AUTHOR = ['-c', 'user.name=Night Crew', '-c', 'user.email=night-crew@users.noreply.github.com'];
 
+// Rules whose fix restyles code without changing what it does.
+const REFACTOR_RULES = new Set(['S7773']);
+const HEADER_LIMIT = 72;
+
+/** A conventional commit header such as "fix: resolve S930 in lib/a.js". */
+export function conventionalTitle(issue) {
+  const id = issue.rule.split(':').at(-1);
+  const type = REFACTOR_RULES.has(id) ? 'refactor' : 'fix';
+  const title = (file) => `${type}: resolve ${id} in ${file}`;
+  const full = title(issue.path);
+  return full.length <= HEADER_LIMIT ? full : title(issue.path.split('/').at(-1));
+}
+
 async function rejection(worktree, issue, files) {
   if (!files.some((file) => file.path === issue.path)) return 'the worker did not change the file with the issue';
   const outside = files.filter((file) => file.path !== issue.path && !TEST_PATH.test(file.path));
@@ -31,6 +44,6 @@ export async function commitFix({ worktree, issue, before = [] }) {
   await git(worktree, ['add', '--all', '--', ...files.map((file) => file.path)]);
   const reason = await rejection(worktree, issue, files);
   if (reason) return { committed: false, reason };
-  await git(worktree, [...AUTHOR, 'commit', '-m', `Fix ${issue.rule} in ${issue.path}`]);
+  await git(worktree, [...AUTHOR, 'commit', '-m', conventionalTitle(issue)]);
   return { committed: true, files: files.map((file) => file.path) };
 }

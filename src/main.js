@@ -36,7 +36,7 @@ try {
     hostUrl: config.sonarHostUrl, token: config.sonarToken,
     projectKey: config.sonarProjectKey, organization: config.sonarOrganization
   });
-  const github = createGitHubClient({ repo: config.targetGithubRepo, token: config.githubToken });
+  const github = createGitHubClient({ repo: config.targetGithubRepo, token: config.githubToken, forkOwner: config.forkOwner });
   const treesDir = join(tmpdir(), 'night-crew', config.targetGithubRepo.replaceAll('/', '-'));
   const result = await runCrew({
     config, run, journal, gate, sonar, github,

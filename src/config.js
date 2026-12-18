@@ -3,7 +3,7 @@
 
 export const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 
-const REQUIRED = ['TARGET_REPO_DIR', 'TARGET_GITHUB_REPO', 'SONAR_TOKEN', 'SONAR_PROJECT_KEY', 'GITHUB_TOKEN'];
+const REQUIRED = ['TARGET_REPO_DIR', 'TARGET_GITHUB_REPO', 'FORK_OWNER', 'SONAR_TOKEN', 'SONAR_PROJECT_KEY', 'GITHUB_TOKEN'];
 
 const NUMBERS = {
   MAX_FIXES: { key: 'maxFixes', fallback: 5, min: 1 },
@@ -20,9 +20,15 @@ const NUMBERS = {
 const TEXT = {
   TARGET_REPO_DIR: { key: 'targetRepoDir' },
   TARGET_GITHUB_REPO: { key: 'targetGithubRepo' },
+  // Pull requests are opened only in a repository owned by this account.
+  FORK_OWNER: { key: 'forkOwner' },
   TARGET_BASE_BRANCH: { key: 'targetBaseBranch', fallback: 'main' },
   TARGET_TEST_COMMAND: { key: 'targetTestCommand', fallback: 'npm test' },
   TARGET_SETUP_COMMAND: { key: 'targetSetupCommand', fallback: 'npm ci --ignore-scripts' },
+  // KEY=VALUE pairs separated by commas, set for the target's test runs only.
+  TARGET_TEST_ENV: { key: 'targetTestEnv' },
+  // Rule keys separated by commas. Empty means every rule the planner's checks allow.
+  RULE_ALLOWLIST: { key: 'ruleAllowlist' },
   SONAR_TOKEN: { key: 'sonarToken' },
   SONAR_PROJECT_KEY: { key: 'sonarProjectKey' },
   SONAR_HOST_URL: { key: 'sonarHostUrl', fallback: 'https://sonarcloud.io' },
@@ -53,6 +59,16 @@ function readNumber(env, name, { fallback, min, max = Number.MAX_SAFE_INTEGER })
   return value;
 }
 
+function parseTestEnv(text) {
+  const env = {};
+  for (const pair of (text ?? '').split(',').map((item) => item.trim()).filter(Boolean)) {
+    const at = pair.indexOf('=');
+    if (at < 1) throw new Error('TARGET_TEST_ENV must be KEY=VALUE pairs separated by commas');
+    env[pair.slice(0, at).trim()] = pair.slice(at + 1).trim();
+  }
+  return env;
+}
+
 /** Reads the settings, naming every missing variable at once. Values are never put in errors. */
 export function loadConfig(env = process.env) {
   const missing = REQUIRED.filter((name) => read(env, name) === undefined);
@@ -66,6 +82,12 @@ export function loadConfig(env = process.env) {
   }
   for (const [name, rule] of Object.entries(NUMBERS)) {
     config[rule.key] = readNumber(env, name, rule);
+  }
+  config.targetTestEnv = Object.freeze(parseTestEnv(config.targetTestEnv));
+  config.ruleAllowlist = Object.freeze((config.ruleAllowlist ?? '').split(',').map((item) => item.trim()).filter(Boolean));
+  const owner = config.targetGithubRepo.split('/')[0];
+  if (owner.toLowerCase() !== config.forkOwner.toLowerCase()) {
+    throw new Error('TARGET_GITHUB_REPO must belong to FORK_OWNER: pull requests are only opened in your own fork');
   }
   return Object.freeze(config);
 }
