@@ -2,7 +2,8 @@
 // result with passed: true may be pushed as a draft pull request. The quality gate
 // is read later, per pull request (src/review.js), so it is 'not run' here.
 
-import { posix } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { join, posix } from 'node:path';
 import { changedFiles, git } from './git.js';
 import { run as runProcess } from './proc.js';
 import { CODE_FILE } from './select.js';
@@ -98,17 +99,24 @@ export function parseDiff(diff) {
   const files = new Map();
   let current;
   let header = false;
+  let next = 0;
   for (const line of String(diff).split('\n')) {
     if (line.startsWith('diff --git ')) {
       header = true;
       current = undefined;
+    } else if (line.startsWith('@@')) {
+      header = false;
+      next = Number(/\+(\d+)/.exec(line)?.[1] ?? 0);
     } else if (header) {
       if (line.startsWith('+++ ') && line !== '+++ /dev/null') {
-        current = { added: [], removed: 0 };
+        current = { added: [], numbers: [], removed: 0 };
         files.set(line.slice(4).replace(/^b\//, ''), current);
-      } else if (line.startsWith('@@')) header = false;
-    } else if (current && line.startsWith('+')) current.added.push(line.slice(1));
-    else if (current && line.startsWith('-')) current.removed += 1;
+      }
+    } else if (current && line.startsWith('+')) {
+      current.added.push(line.slice(1));
+      current.numbers.push(next);
+      next += 1;
+    } else if (current && line.startsWith('-')) current.removed += 1;
   }
   return files;
 }
@@ -132,7 +140,7 @@ function entryProblem({ status, oldMode, newMode, paths }, testDir) {
  * The first reason a tests change may not be pushed, or undefined. `entries` come from
  * parseRaw, `diff` is the unified=0 diff of the same change. Content rules read only the added lines.
  */
-export function checkTestChange({ entries, diff, testDir }) {
+export function checkTestChange({ entries, diff, testDir, sourcePath, packageName }) {
   if (entries.length === 0) return 'the worker changed nothing';
   for (const entry of entries) {
     const problem = entryProblem(entry, testDir);
@@ -140,16 +148,53 @@ export function checkTestChange({ entries, diff, testDir }) {
   }
   const files = parseDiff(diff);
   for (const { paths: [path] } of entries) {
-    const { added = [], removed = 0 } = files.get(path) ?? {};
+    const { added = [], numbers = [], removed = 0 } = files.get(path) ?? {};
     const text = added.join('\n');
     if (removed > 0) return `the worker removed or changed ${removed} existing line(s) in ${path}`;
     if (added.some((line) => line.endsWith('\r'))) return `the worker used Windows line endings in ${path}`;
     if (SKIPPED_TEST.test(text)) return `the worker added a skipped, only or todo test in ${path}`;
     if (EMPTY_TEST.test(text.replaceAll(/\s+/g, ''))) return `the worker added an empty test in ${path}`;
     if (TOKEN_SHAPES.some((shape) => shape.test(text))) return `the worker added a token-shaped string in ${path}`;
+    const outside = added.findIndex((line) => NETWORK.some((shape) => shape.test(line)));
+    if (outside !== -1) return `line ${numbers[outside]} of ${path} uses the network or starts a process (http, https, net, dns, tls, child_process, fetch, XMLHttpRequest)`;
+    const trivial = added.findIndex((line) => TRIVIAL.some((shape) => shape.test(line)));
+    if (trivial !== -1) return `line ${numbers[trivial]} of ${path} holds a trivial assertion that cannot fail`;
     if (!ASSERTION.test(text)) return `the added lines of ${path} hold no assertion call`;
   }
+  if (sourcePath !== undefined) {
+    const loads = entries.some(({ paths: [path] }) => loadsSource((files.get(path) ?? {}).added ?? [], path, sourcePath, packageName));
+    if (!loads) return `the new tests do not load ${sourcePath}`;
+  }
   return undefined;
+}
+
+const NETWORK = [
+  /\b(?:from|import|require)\s*\(?\s*['"`](?:node:)?(?:https?|net|dns|tls|child_process)(?:\/[\w/]+)?['"`]/,
+  /(?<![\w$.])fetch\s*\(/, /\b(?:globalThis|global|window|self)\.fetch\s*\(/, /\bXMLHttpRequest\b/
+];
+const LITERAL = String.raw`(true|false|null|undefined|-?\d+(?:\.\d+)?|'[^'\n]*'|"[^"\n]*"|\x60[^\x60\n]*\x60|[\w$]+(?:\.[\w$]+)*)`;
+const TRIVIAL = [
+  /\bassert(?:\.ok)?\s*\(\s*(?:true|1|'[^'\n]+'|"[^"\n]+")\s*[,)]/,
+  new RegExp(String.raw`\bassert\.(?:equal|strictEqual|deepEqual|deepStrictEqual)\s*\(\s*${LITERAL}\s*,\s*\1\s*[,)]`),
+  new RegExp(String.raw`\bexpect\s*\(\s*${LITERAL}\s*\)\s*\.(?:toBe|toEqual|toStrictEqual)\s*\(\s*\1\s*\)`),
+  /\bexpect\s*\(\s*true\s*\)\s*\.toBeTruthy\s*\(\s*\)/, /\bexpect\s*\(\s*false\s*\)\s*\.toBeFalsy\s*\(\s*\)/
+];
+
+const withoutExtension = (path) => path.replace(/\.[cm]?[jt]sx?$/, '');
+
+/** True when added lines import or require the source file: by relative path (extension optional) or package name. */
+export function loadsSource(added, testPath, sourcePath, packageName) {
+  const target = withoutExtension(sourcePath);
+  const targets = new Set([target, ...(target.endsWith('/index') ? [target.slice(0, -'/index'.length)] : [])]);
+  const text = added.join('\n');
+  for (const [, spec] of text.matchAll(/\b(?:from|import|require)\s*\(?\s*['"`]([^'"`\n]+)['"`]/g)) {
+    if (spec.startsWith('.')) {
+      if (targets.has(withoutExtension(posix.join(posix.dirname(testPath), spec)))) return true;
+    } else if (packageName && (spec === packageName || withoutExtension(spec).startsWith(`${packageName}/`) && targets.has(withoutExtension(spec.slice(packageName.length + 1))))) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /**
@@ -157,14 +202,20 @@ export function checkTestChange({ entries, diff, testDir }) {
  * test files run alone twice, then the full suite against the clean-base baseline.
  * `env` must not hold the crew's secrets. `base` is the commit before the tests commit.
  */
-export async function verifyTests({ testBaseline = [], worktree, config, env, run = runProcess, cleanup, base = 'HEAD~1' }) {
+export async function verifyTests({ testBaseline = [], worktree, config, env, run = runProcess, cleanup, base = 'HEAD~1', path: sourcePath }) {
   const result = { passed: false, tests: 'not run', gate: 'not run' };
   const reject = (reason) => ({ ...result, rejected: true, reason });
   const before = (await changedFiles(worktree)).map((file) => file.path);
 
   const entries = parseRaw(await git(worktree, ['diff', '--raw', '-z', '-M', '-C', '--no-abbrev', base, 'HEAD']));
   const diff = await git(worktree, ['-c', 'core.quotePath=false', 'diff', '--unified=0', '--no-color', '-M', '-C', base, 'HEAD']);
-  const problem = checkTestChange({ entries, diff, testDir: config.targetTestDir });
+  let packageName;
+  try {
+    packageName = JSON.parse(readFileSync(join(worktree, 'package.json'), 'utf8')).name;
+  } catch {
+    packageName = undefined; // no package name to accept
+  }
+  const problem = checkTestChange({ entries, diff, testDir: config.targetTestDir, sourcePath, packageName });
   if (problem) return reject(problem);
 
   const options = { cwd: worktree, env: { ...env, ...config.targetTestEnv }, shell: true, timeoutMs: config.fixTimeoutSeconds * 1000 };

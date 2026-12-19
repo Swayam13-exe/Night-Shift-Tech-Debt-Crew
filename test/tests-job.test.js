@@ -9,10 +9,12 @@ import { createGitHubClient, publishFix } from '../src/publish.js';
 import { reviewPullRequest } from '../src/review.js';
 import { selectTestTargets, testBranchFor } from '../src/select.js';
 import { testPrompt } from '../src/tirion.js';
-import { checkTestChange, parseDiff, parseRaw, verifyTests } from '../src/verify.js';
+import { checkTestChange, loadsSource, parseDiff, parseRaw, verifyTests as verifyChange } from '../src/verify.js';
+
+const verifyTests = (options) => verifyChange({ path: 'lib/a.js', ...options });
 
 const testDir = 'test';
-const GOOD = 'const assert = require("node:assert/strict");\n\ntest("adds", () => {\n  assert.equal(add(1, 2), 3);\n});';
+const GOOD = 'const assert = require("node:assert/strict");\nconst { add } = require("../lib/a");\n\ntest("adds", () => {\n  assert.equal(add(1, 2), 3);\n});';
 
 // ---- selection -------------------------------------------------------------
 
@@ -80,7 +82,7 @@ const diffOf = (path, added, removed = []) => [
   `diff --git a/${path} b/${path}`, `--- a/${path}`, `+++ b/${path}`, '@@ -1,0 +1,1 @@',
   ...removed.map((line) => `-${line}`), ...added.map((line) => `+${line}`)
 ].join('\n');
-const check = (entries, diff) => checkTestChange({ entries, diff, testDir });
+const check = (entries, diff) => checkTestChange({ entries, diff, testDir, sourcePath: 'lib/a.js' });
 
 test('accepts a small additive test change', () => {
   assert.equal(check([entry('A', 'test/a.test.js')], diffOf('test/a.test.js', GOOD.split('\n'))), undefined);
@@ -123,11 +125,58 @@ test('rejects .skip, .only, .todo, empty tests, tokens, missing assertions and C
   assert.equal(check([entry('M', 'test/a.test.js')], diffOf('test/a.test.js', GOOD.split('\n'))), undefined);
 });
 
+test('rejects tests that do not load the source file', () => {
+  const lines = (...extra) => ['const assert = require("node:assert/strict");', ...extra, 'test("x", () => { assert.equal(f(), 3); });'];
+  const verdict = (added, extra = {}) => checkTestChange({ entries: [entry('A', 'test/a.test.js')], diff: diffOf('test/a.test.js', added), testDir, sourcePath: 'lib/a.js', ...extra });
+  assert.equal(verdict(lines()), 'the new tests do not load lib/a.js');
+  assert.equal(verdict(lines('const f = require("../lib/other");')), 'the new tests do not load lib/a.js');
+  for (const spec of ['../lib/a', '../lib/a.js']) assert.equal(verdict(lines(`const f = require("${spec}");`)), undefined, spec);
+  assert.equal(verdict(lines('import { f } from "../lib/a.js";')), undefined);
+  assert.equal(verdict(lines('const f = await import("../lib/a.js");')), undefined);
+  assert.equal(verdict(lines('const f = require("mypkg/lib/a");'), { packageName: 'mypkg' }), undefined);
+  assert.equal(verdict(lines('const f = require("mypkg");'), { packageName: 'mypkg' }), undefined);
+  assert.equal(verdict(lines('const f = require("mypkg");')), 'the new tests do not load lib/a.js');
+  assert.equal(loadsSource(['require("../lib/a")'], 'test/unit/a.test.js', 'lib/a/index.js'), false);
+  assert.ok(loadsSource(['require("../../lib/a")'], 'test/unit/a.test.js', 'lib/a/index.js'));
+  // One of several changed test files is enough.
+  const two = checkTestChange({
+    entries: [entry('A', 'test/a.test.js'), entry('A', 'test/b.test.js')], testDir, sourcePath: 'lib/a.js',
+    diff: `${diffOf('test/a.test.js', lines('const f = require("../lib/a");'))}\n${diffOf('test/b.test.js', lines())}`
+  });
+  assert.equal(two, undefined);
+});
+
+test('rejects network and process use in added lines, naming the line', () => {
+  const bad = (line) => check([entry('A', 'test/a.test.js')], diffOf('test/a.test.js', [...GOOD.split('\n'), line]));
+  const sources = [
+    'import http from "node:http";', 'const h = require("http");', 'import https from "https";', 'const n = require("node:net");',
+    'import dns from "node:dns";', 'import { promises } from "dns/promises";', 'const t = require("node:tls");',
+    'const cp = require("node:child_process");', 'import { exec } from "child_process";',
+    'const r = await fetch("x");', 'const r = globalThis.fetch("x");', 'const x = new XMLHttpRequest();'
+  ];
+  for (const source of sources) assert.match(bad(source), /^line 7 of test\/a\.test\.js uses the network or starts a process/, source);
+  // Not network: a method named fetch, assigning a mock, and other node modules.
+  for (const fine of ['cache.fetch(1);', 'globalThis.fetch = mock.fn();', 'const fs = require("node:fs");', 'const o = require("node:os");']) assert.equal(bad(fine), undefined, fine);
+  // Only added lines count: an existing http import is not our business.
+  assert.equal(check([entry('M', 'test/a.test.js')], diffOf('test/a.test.js', GOOD.split('\n'))), undefined);
+});
+
+test('rejects trivial assertions on added lines', () => {
+  const bad = (line) => check([entry('A', 'test/a.test.js')], diffOf('test/a.test.js', [...GOOD.split('\n'), line]));
+  const trivial = [
+    'assert(true);', 'assert.ok(true);', 'assert.ok(1);', 'assert.ok("yes");', 'assert.equal(1, 1);', 'assert.strictEqual("a", "a");',
+    'assert.deepEqual(null, null);', 'assert.equal(x, x);', 'assert.deepStrictEqual(a.b, a.b);', 'expect(true).toBe(true);',
+    'expect(1).toEqual(1);', 'expect(true).toBeTruthy();', 'expect(false).toBeFalsy();'
+  ];
+  for (const line of trivial) assert.match(bad(line), /^line 7 of test\/a\.test\.js holds a trivial assertion/, line);
+  for (const fine of ['assert.equal(add(1, 2), 3);', 'assert.equal(x, y);', 'assert.ok(result);', 'assert.equal(1, 2);', 'expect(add(1, 1)).toBe(2);']) assert.equal(bad(fine), undefined, fine);
+});
+
 test('parses raw and unified diffs', () => {
   const raw = ':000000 100644 0000 abc A\0test/a.test.js\0:100644 100644 a b R090\0test/o.js\0test/n.js\0';
   assert.deepEqual(parseRaw(raw).map((item) => [item.status, item.paths]), [['A', ['test/a.test.js']], ['R090', ['test/o.js', 'test/n.js']]]);
   const files = parseDiff(`${diffOf('test/a.test.js', ['++ looks like a header', 'x'], ['gone'])}\n`);
-  assert.deepEqual(files.get('test/a.test.js'), { added: ['++ looks like a header', 'x'], removed: 1 });
+  assert.deepEqual(files.get('test/a.test.js'), { added: ['++ looks like a header', 'x'], numbers: [1, 2], removed: 1 });
 });
 
 // ---- verifyTests in a real repository ---------------------------------------

@@ -106,9 +106,9 @@ export function createWorkspace({ config, sonar, github, treesDir, env = process
       return commitTests({ worktree: dir, path, before });
     },
 
-    async verifyTests({ branch, testBaseline }) {
+    async verifyTests({ path, branch, testBaseline }) {
       const worktree = await reopen(branch);
-      return testVerifier({ testBaseline, worktree, config, env: clean, cleanup: () => restoreWorktree(worktree) });
+      return testVerifier({ path, testBaseline, worktree, config, env: clean, cleanup: () => restoreWorktree(worktree) });
     },
 
     /** Same push, draft pull request and review as a fix; only the title, body and evidence differ. */
