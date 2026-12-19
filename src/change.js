@@ -18,6 +18,21 @@ export function conventionalTitle(issue) {
   return full.length <= HEADER_LIMIT ? full : title(issue.path.split('/').at(-1));
 }
 
+/** A conventional commit header such as "test: add tests for lib/a.js". */
+export function testsTitle(path) {
+  const full = `test: add tests for ${path}`;
+  return full.length <= HEADER_LIMIT ? full : `test: add tests for ${path.split('/').at(-1)}`;
+}
+
+/** Commits whatever the tests worker changed. The verifier decides whether it may stay. */
+export async function commitTests({ worktree, path, before = [] }) {
+  const files = (await changedFiles(worktree)).filter((file) => !before.includes(file.path));
+  if (files.length === 0) return { committed: false, reason: 'the worker changed nothing' };
+  await git(worktree, ['add', '--all', '--', ...files.map((file) => file.path)]);
+  await git(worktree, [...AUTHOR, 'commit', '-m', testsTitle(path)]);
+  return { committed: true, files: files.map((file) => file.path) };
+}
+
 async function rejection(worktree, issue, files) {
   if (!files.some((file) => file.path === issue.path)) return 'the worker did not change the file with the issue';
   const outside = files.filter((file) => file.path !== issue.path && !TEST_PATH.test(file.path));

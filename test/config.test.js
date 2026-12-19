@@ -23,6 +23,26 @@ test('fills in defaults', () => {
   assert.equal(config.sonarOrganization, undefined);
 });
 
+test('job settings have defaults and are validated', () => {
+  const config = loadConfig(base);
+  assert.deepEqual([...config.jobs], ['fix', 'tests']);
+  assert.equal(config.maxTestPrs, 3);
+  assert.equal(config.minUncoveredLines, 10);
+  assert.equal(config.targetTestDir, 'test');
+  assert.deepEqual([...loadConfig({ ...base, JOBS: ' Tests ' }).jobs], ['tests']);
+  assert.equal(loadConfig({ ...base, MAX_TEST_PRS: '0' }).maxTestPrs, 0);
+  assert.throws(() => loadConfig({ ...base, JOBS: 'fix,deploy' }), /JOBS/);
+  assert.throws(() => loadConfig({ ...base, MAX_TEST_PRS: '-1' }), /MAX_TEST_PRS/);
+  assert.throws(() => loadConfig({ ...base, MIN_UNCOVERED_LINES: '0' }), /MIN_UNCOVERED_LINES/);
+});
+
+test('TARGET_TEST_DIR must be a relative folder without ..', () => {
+  assert.equal(loadConfig({ ...base, TARGET_TEST_DIR: './test\\unit/' }).targetTestDir, 'test/unit');
+  for (const bad of ['..', '../test', 'test/../../x', '/etc', 'C:/tests', 'C:tests', '.', '/', 'a:b']) {
+    assert.throws(() => loadConfig({ ...base, TARGET_TEST_DIR: bad }), /TARGET_TEST_DIR/, bad);
+  }
+});
+
 test('reads the test environment and the rule allowlist', () => {
   const config = loadConfig({
     ...base,

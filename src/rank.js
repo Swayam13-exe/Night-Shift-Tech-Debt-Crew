@@ -30,6 +30,54 @@ export function toCandidate(issue) {
   };
 }
 
+/** The coverage measures of a component, each a number or null when absent. */
+export function readCoverage(measures = []) {
+  const value = (metric) => {
+    const text = measures.find((item) => item.metric === metric)?.value;
+    const number = text === undefined ? Number.NaN : Number(text);
+    return Number.isFinite(number) ? number : null;
+  };
+  return { coverage: value('coverage'), uncoveredLines: value('uncovered_lines'), linesToCover: value('lines_to_cover') };
+}
+
+/** A component_tree file with its coverage measures as numbers; unreadable measures are null. */
+export function toCoverageFile(component) {
+  const { coverage, uncoveredLines, linesToCover } = readCoverage(component.measures);
+  return {
+    path: component.path ?? component.key.slice(component.key.indexOf(':') + 1),
+    uncoveredLines, linesToCover, coverage
+  };
+}
+
+/**
+ * Files with the most uncovered lines first; ties break on the path. Files without
+ * a readable uncovered_lines count are dropped, never guessed.
+ */
+export function rankCoverage(components) {
+  return components.map(toCoverageFile)
+    .filter((file) => file.uncoveredLines !== null)
+    .sort((a, b) => b.uncoveredLines - a.uncoveredLines || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+}
+
+/**
+ * Ranges of uncovered lines from SonarQube's "line=hits;line=hits" text, such as
+ * [{ from: 3, to: 5 }, { from: 9, to: 9 }]. Lines with zero hits are uncovered.
+ */
+export function uncoveredRanges(hitData) {
+  const lines = String(hitData ?? '').split(';')
+    .map((pair) => pair.split('='))
+    .filter(([line, hits]) => /^\d+$/.test(line ?? '') && hits === '0')
+    .map(([line]) => Number(line))
+    .sort((a, b) => a - b);
+  const ranges = [];
+  for (const line of lines) {
+    const last = ranges.at(-1);
+    if (last && line === last.to + 1) last.to = line;
+    else if (!last || line > last.to) ranges.push({ from: line, to: line });
+  }
+  return ranges;
+}
+
 /** Bugs first, then by severity, then the quickest. Ties break on the key. */
 export function rankIssues(issues) {
   return issues.map(toCandidate).sort((a, b) =>

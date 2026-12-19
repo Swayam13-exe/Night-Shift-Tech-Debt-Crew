@@ -4,7 +4,7 @@ import { createGitHubClient } from '../src/publish.js';
 import { evaluateChecks, reviewPullRequest } from '../src/review.js';
 
 const issue = { key: 'k1', rule: 'javascript:S1128', path: 'src/a.js' };
-const verification = { passed: true, tests: 'passed', summary: 'passed: 1 failing, 1 in the clean-base baseline, 0 new' };
+const verification = { passed: true, tests: 'passed', summary: 'no new failures (1 known failing on the clean base)' };
 const required = ['sonarqube', 'commit', 'eslint', 'ubuntu'];
 const done = (name, conclusion = 'success') => ({ name, status: 'completed', conclusion });
 const allGreen = [done('SonarQube'), done('Commit linter'), done('ESLint'), done('Test on ubuntu-latest'), { name: 'Test on macos-latest', status: 'in_progress' }];
@@ -60,7 +60,7 @@ test('pass: green checks and an OK gate mark the draft ready, with evidence, and
   const comment = calls.find((line) => line.startsWith('comment 7'));
   assert.match(comment, /javascript:S1128/);
   assert.match(comment, /src\/a\.js/);
-  assert.match(comment, /0 new/);
+  assert.match(comment, /no new failures \(1 known failing on the clean base\)/);
   assert.match(comment, /quality gate for this pull request: OK/);
   assert.ok(calls.indexOf(comment) < calls.indexOf('ready PR_node'));
 });

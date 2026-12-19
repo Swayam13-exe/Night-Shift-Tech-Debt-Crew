@@ -9,6 +9,10 @@ const NUMBERS = {
   MAX_FIXES: { key: 'maxFixes', fallback: 5, min: 1 },
   // Bounds every attempt that was not skipped, verified or not, so failures cannot run up cost.
   MAX_ATTEMPTS: { key: 'maxAttempts', fallback: 10, min: 1 },
+  // Verified test pull requests per run. Only the tests job counts here; 0 means none.
+  MAX_TEST_PRS: { key: 'maxTestPrs', fallback: 3, min: 0 },
+  // A file needs at least this many uncovered lines before the tests job takes it.
+  MIN_UNCOVERED_LINES: { key: 'minUncoveredLines', fallback: 10, min: 1 },
   MAX_CYCLES: { key: 'maxCycles', fallback: 0, min: 0 },
   MAX_RUN_HOURS: { key: 'maxRunHours', fallback: 8, min: 1 },
   // The free tier allows 15 requests a minute, so the crew stays below it.
@@ -27,6 +31,12 @@ const TEXT = {
   // Pull requests are opened only in a repository owned by this account.
   FORK_OWNER: { key: 'forkOwner' },
   TARGET_BASE_BRANCH: { key: 'targetBaseBranch', fallback: 'main' },
+  // Job types, comma separated: fix, tests.
+  JOBS: { key: 'jobs', fallback: 'fix,tests' },
+  // Relative folder (inside the target) where the tests job may add or change files.
+  TARGET_TEST_DIR: { key: 'targetTestDir', fallback: 'test' },
+  // Runs one test file: the file's path is appended. Used by the tests job to run a new test alone.
+  TARGET_TEST_FILE_COMMAND: { key: 'targetTestFileCommand', fallback: 'node --test' },
   TARGET_TEST_COMMAND: { key: 'targetTestCommand', fallback: 'npm test' },
   TARGET_SETUP_COMMAND: { key: 'targetSetupCommand', fallback: 'npm ci --ignore-scripts' },
   // KEY=VALUE pairs separated by commas, set for the target's test runs only.
@@ -75,6 +85,25 @@ function parseTestEnv(text) {
   return env;
 }
 
+export const JOB_NAMES = ['fix', 'tests'];
+
+function parseJobs(text) {
+  const jobs = [...new Set(text.split(',').map((item) => item.trim().toLowerCase()).filter(Boolean))];
+  if (jobs.length === 0 || jobs.some((job) => !JOB_NAMES.includes(job))) {
+    throw new Error(`JOBS must be a comma list of: ${JOB_NAMES.join(', ')}`);
+  }
+  return Object.freeze(jobs);
+}
+
+/** A relative folder inside the target, written with forward slashes and no "..". */
+export function parseTestDir(text) {
+  const slashed = text.replaceAll('\\', '/');
+  const parts = slashed.split('/').filter((part) => part !== '' && part !== '.');
+  const bad = slashed.startsWith('/') || /^[A-Za-z]:/.test(slashed) || parts.length === 0 || parts.includes('..') || parts.some((part) => /[\0:*?"<>|]/.test(part));
+  if (bad) throw new Error('TARGET_TEST_DIR must be a relative folder inside the target, without ".."');
+  return parts.join('/');
+}
+
 /** Reads the settings, naming every missing variable at once. Values are never put in errors. */
 export function loadConfig(env = process.env) {
   const missing = REQUIRED.filter((name) => read(env, name) === undefined);
@@ -89,6 +118,8 @@ export function loadConfig(env = process.env) {
   for (const [name, rule] of Object.entries(NUMBERS)) {
     config[rule.key] = readNumber(env, name, rule);
   }
+  config.jobs = parseJobs(config.jobs);
+  config.targetTestDir = parseTestDir(config.targetTestDir);
   config.targetTestEnv = Object.freeze(parseTestEnv(config.targetTestEnv));
   config.ruleAllowlist = Object.freeze((config.ruleAllowlist ?? '').split(',').map((item) => item.trim()).filter(Boolean));
   config.requiredChecks = Object.freeze(config.requiredChecks.split(',').map((item) => item.trim()).filter(Boolean));

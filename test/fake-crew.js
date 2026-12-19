@@ -18,21 +18,36 @@ const reply = (request) => ({
   content: request.agent.id === 'planner' ? '{"veto":[{"key":"c","reason":"needs a decision"}]}' : 'Two fixes.'
 });
 
-export async function fakeCrew(runsDir, { issues = ISSUES, config = {}, workspace = {}, github = {}, turns, gate } = {}) {
+/** A SonarQube component_tree entry for a file with `uncovered` uncovered lines. */
+export const coverageFile = (path, uncovered) => ({
+  key: `p:${path}`, path,
+  measures: [{ metric: 'uncovered_lines', value: String(uncovered) }, { metric: 'lines_to_cover', value: '100' }, { metric: 'coverage', value: '40' }]
+});
+
+export async function fakeCrew(runsDir, { issues = ISSUES, config = {}, workspace = {}, github = {}, sonar = {}, coverage = [], turns, gate } = {}) {
   const run = openRun(runsDir);
   const journal = createJournal(run.dir);
   const calls = join(runsDir, 'calls.txt');
   const result = await runCrew({
-    config: { maxFixes: 5, maxAttempts: 10, maxCycles: 0, maxRunHours: 1, maxEffortMinutes: 15, ...config },
+    config: {
+      jobs: ['fix'], maxFixes: 5, maxTestPrs: 3, minUncoveredLines: 10, targetTestDir: 'test',
+      maxAttempts: 10, maxCycles: 0, maxRunHours: 1, maxEffortMinutes: 15, ...config
+    },
     run,
     journal,
     provider: scriptedModel({ id: 'scripted', turns: turns ?? Array(20).fill(reply) }),
     gate: gate ?? { exhausted: false, usage: () => ({ count: 2 }) },
-    sonar: { openIssues: async () => issues },
-    github: { findPullRequest: async () => undefined, ...github },
+    sonar: { openIssues: async () => issues, coverageFiles: async () => coverage, ...sonar },
+    github: { findPullRequest: async () => undefined, openPullRequestFiles: async () => [], ...github },
     workspace: {
       sync: async () => {},
-      snapshot: () => ({ files: issues.map((item) => item.component.slice(2)), readFile: () => '' }),
+      snapshot: () => ({ files: [...issues.map((item) => item.component.slice(2)), ...coverage.map((item) => item.path)], readFile: () => '' }),
+      writeTests: async ({ path }) => {
+        appendFileSync(calls, `tests ${path}\n`);
+        return { committed: true, files: [`test/${path.split('/').at(-1)}`] };
+      },
+      verifyTests: async () => ({ passed: true, tests: 'passed', gate: 'not run', summary: 'no new failures (0 known failing on the clean base)' }),
+      publishTests: async ({ path }) => ({ status: 'pull_request', url: `https://github.example/pr/tests-${path}`, tests: 'passed', gate: 'OK', coverage: { main: 41, pr: 78.5 } }),
       fix: async ({ issue: item }) => {
         appendFileSync(calls, `fix ${item.key}\n`);
         return { committed: true };

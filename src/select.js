@@ -1,9 +1,10 @@
 // The planner's safety rules. An issue is chosen only when every rule passes;
 // otherwise the first failing rule is the logged reason.
 
+import { createHash } from 'node:crypto';
 import { posix } from 'node:path';
 
-const CODE_FILE = /\.(?:[cm]?[jt]sx?|py|java|kt|go|rb|cs|php)$/i;
+export const CODE_FILE = /\.(?:[cm]?[jt]sx?|py|java|kt|go|rb|cs|php)$/i;
 export const TEST_PATH = /(?:(?:^|\/)(?:tests?|__tests__|spec)\/|[._-](?:test|spec)\.[^/]+$|(?:^|\/)test_[^/]+\.py$|Tests?\.(?:java|kt|cs)$)/;
 const GENERATED = /(?:(?:^|\/)(?:vendor|dist|build|node_modules|generated|third_party)\/|\.min\.|\.d\.ts$)/i;
 const SENSITIVE = /(?:(?:^|\/)(?:\.github|migrations?|infra|deploy)\/|auth|crypt|passw|secret|token|payment|billing|\.config\.)/i;
@@ -49,6 +50,33 @@ const RULES = [
     () => 'no tests cover the file and the rule is not a mechanical one'
   ]
 ];
+
+/** The branch of a file's test pull request: a short hash of the path keeps it stable across runs. */
+export const testBranchFor = (path) => `crew/tests-${createHash('sha1').update(path).digest('hex').slice(0, 8)}`;
+
+/**
+ * Splits files ranked by uncovered lines into those the tests job may take and those
+ * skipped, each skip with its first failing reason. `held(path)` returns a reason when
+ * another job holds the file. Whether a crew test pull request exists is asked by the crew.
+ */
+export function selectTestTargets(ranked, { files, testDir, minLines, held = () => undefined }) {
+  const inRepository = new Set(files);
+  const selected = [];
+  const skipped = [];
+  for (const file of ranked) {
+    const reason = [
+      () => file.uncoveredLines < minLines && `only ${file.uncoveredLines} uncovered lines (needs ${minLines})`,
+      () => !inRepository.has(file.path) && 'file is not in the repository',
+      () => !CODE_FILE.test(file.path) && 'not a source code file',
+      () => (TEST_PATH.test(file.path) || file.path.startsWith(`${testDir}/`)) && 'test file',
+      () => GENERATED.test(file.path) && 'generated or vendored file',
+      () => held(file.path)
+    ].map((check) => check()).find(Boolean);
+    if (reason) skipped.push({ path: file.path, reason });
+    else selected.push(file);
+  }
+  return { selected, skipped };
+}
 
 /** Splits ranked candidates into those safe to fix and those skipped. */
 export function selectSafe(candidates, { files, readFile, maxMinutes, allowedRules = [] }) {

@@ -47,6 +47,24 @@ export function createGitHubClient({ repo, token, forkOwner, fetchImpl = fetch, 
       const query = new URLSearchParams({ head: `${owner}:${branch}`, state: 'all' });
       return (await call(`/pulls?${query}`))[0]?.html_url;
     },
+    /** Read-only: every open pull request of the fork with the files it changes. */
+    async openPullRequestFiles() {
+      assertForkOwner(repo, forkOwner);
+      const result = [];
+      for (let page = 1; ; page += 1) {
+        const pulls = await call(`/pulls?${new URLSearchParams({ state: 'open', per_page: '100', page: String(page) })}`);
+        for (const pull of pulls) {
+          const files = [];
+          for (let filePage = 1; ; filePage += 1) {
+            const batch = await call(`/pulls/${pull.number}/files?${new URLSearchParams({ per_page: '100', page: String(filePage) })}`);
+            files.push(...batch.map((item) => item.filename));
+            if (batch.length < 100) break;
+          }
+          result.push({ number: pull.number, url: pull.html_url, files });
+        }
+        if (pulls.length < 100) return result;
+      }
+    },
     /** The pull request of a branch in any state, or undefined. */
     async findPullRequestFor(branch) {
       const query = new URLSearchParams({ head: `${owner}:${branch}`, state: 'all' });
@@ -98,7 +116,7 @@ export function createGitHubClient({ repo, token, forkOwner, fetchImpl = fetch, 
  * Pushes the branch to the fork and returns its draft pull request. Safe to repeat:
  * an open pull request for the branch is reused, which is what a resumed run needs.
  */
-export async function publishFix({ github, issue, verification, worktree, branch, base, env, push = pushBranch }) {
+export async function publishFix({ github, issue, verification, worktree, branch, base, env, push = pushBranch, title, details }) {
   if (verification.passed !== true) throw new Error('Refusing to publish a fix that did not pass verification');
   await github.verifyBaseRepository();
   await push({ worktree, remoteUrl: github.remoteUrl, branch, env });
@@ -110,11 +128,11 @@ export async function publishFix({ github, issue, verification, worktree, branch
   return github.createPullRequest({
     branch,
     base,
-    title: conventionalTitle(issue),
+    title: title ?? conventionalTitle(issue),
     body: [
       'Draft opened by the tech debt night crew. It is marked ready only after the required checks and the quality gate pass.',
       '',
-      `- SonarQube issue: \`${issue.key}\` (${issue.rule})`,
+      ...(details ?? [`- SonarQube issue: \`${issue.key}\` (${issue.rule})`]),
       `- Local tests: ${verification.summary ?? verification.tests}`
     ].join('\n')
   });

@@ -7,9 +7,9 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { agent, agentStep, createOmega, defineWorkflow, inputStep, outputStep, tool, toolStep } from '@future-agi/omega-core';
-import { rankIssues } from './rank.js';
+import { rankCoverage, rankIssues } from './rank.js';
 import { collectFacts, renderReport } from './report.js';
-import { selectSafe } from './select.js';
+import { selectSafe, selectTestTargets, testBranchFor } from './select.js';
 
 const BATCH = 40;
 
@@ -47,12 +47,25 @@ export async function runCrew({ config, run, journal, provider, gate, sonar, git
   const doneKeys = () => Object.keys(state.steps).filter((key) => key.startsWith('done:'));
   // Only verified fixes use up MAX_FIXES; every attempt that was not skipped uses up MAX_ATTEMPTS.
   const fixes = () => doneKeys().filter((key) => state.steps[key].status === 'pull_request').length;
-  const attempts = () => doneKeys().filter((key) => state.steps[key].status !== 'skipped').length;
-  const limitReached = () => {
-    if (fixes() >= config.maxFixes) return `the limit of ${config.maxFixes} verified fixes was reached`;
-    if (config.maxAttempts > 0 && attempts() >= config.maxAttempts) return `the limit of ${config.maxAttempts} attempts was reached (${fixes()} verified)`;
-    return undefined;
+  // tdone: steps belong to the tests job. They never count as fixes, but they do count as attempts.
+  const tdoneKeys = () => Object.keys(state.steps).filter((key) => key.startsWith('tdone:'));
+  const testPrs = () => tdoneKeys().filter((key) => state.steps[key].status === 'pull_request').length;
+  const attempts = () => [...doneKeys(), ...tdoneKeys()].filter((key) => state.steps[key].status !== 'skipped').length;
+  const order = ['fix', 'tests'].filter((job) => (config.jobs ?? ['fix']).includes(job));
+  const fixOnly = order.length === 1 && order[0] === 'fix';
+  const fixLimit = () => (fixes() >= config.maxFixes ? `the limit of ${config.maxFixes} verified fixes was reached` : undefined);
+  const testLimit = () => {
+    const max = config.maxTestPrs ?? 0;
+    if (max === 0) return 'MAX_TEST_PRS is 0, so no test pull requests are made';
+    return testPrs() >= max ? `the limit of ${max} verified test pull requests was reached` : undefined;
   };
+  const attemptLimit = () => {
+    if (!(config.maxAttempts > 0) || attempts() < config.maxAttempts) return undefined;
+    const verified = fixOnly ? `${fixes()} verified` : `${fixes()} verified fixes, ${testPrs()} verified test pull requests`;
+    return `the limit of ${config.maxAttempts} attempts was reached (${verified})`;
+  };
+  const limitReached = () => fixLimit() ?? attemptLimit();
+  const testsBlocked = () => testLimit() ?? attemptLimit();
 
   /** Runs one workflow and logs who handed to whom. */
   async function handoff(id, steps, { tools = [], agents = [], input = id } = {}) {
@@ -198,6 +211,161 @@ export async function runCrew({ config, run, journal, provider, gate, sonar, git
     journal.record('planner', 'skip', `Skipped ${issue.path} (${issue.key}): ${reason}`);
   }
 
+  // ---- the tests job: no Gemini request, only SonarQube, GitHub (read-only) and Tirion ----
+
+  const testKey = (path) => testBranchFor(path).slice('crew/tests-'.length);
+
+  /** Why another job holds the file, or undefined. `openFiles` are the files of the fork's open pull requests. */
+  function heldReason(path, openFiles) {
+    const waiting = doneKeys().map((key) => state.steps[key])
+      .some((item) => item.path === path && (item.status === 'pull_request' || item.status === 'unverified'));
+    if (waiting) return 'another fix in this file is waiting for review';
+    const running = Object.entries(state.steps).some(([key, value]) => key.startsWith('fix:') && value?.committed &&
+      value.files?.includes(path) && !had(`done:${key.slice('fix:'.length)}`));
+    if (running) return 'a fix in this file is in progress';
+    if (openFiles?.includes(path)) return 'an open pull request already changes this file';
+    return undefined;
+  }
+
+  async function testsScout(cycle) {
+    const name = `tests-scout:${cycle}`;
+    const scout = define('tests_scout', async () => {
+      const scouted = had(name);
+      const plan = await run.step(name, async () => {
+        await workspace.sync();
+        const ranked = rankCoverage(await sonar.coverageFiles());
+        const big = ranked.filter((file) => file.uncoveredLines >= config.minUncoveredLines);
+        const fewLines = ranked.length - big.length;
+        let openFiles;
+        try {
+          openFiles = (await github.openPullRequestFiles()).flatMap((pull) => pull.files);
+        } catch (error) {
+          // Without the open pull requests the crew cannot tell what is held, so it takes nothing this cycle.
+          return { selected: [], skipped: [], fewLines, openRead: false, error: scrub(error.message) };
+        }
+        const { files } = workspace.snapshot();
+        const { selected, skipped } = selectTestTargets(big, {
+          files, testDir: config.targetTestDir, minLines: config.minUncoveredLines, held: (path) => heldReason(path, openFiles)
+        });
+        const fresh = selected.filter((file) => !had(`tdone:${testKey(file.path)}`));
+        return { selected: fresh.slice(0, BATCH), skipped, fewLines, openRead: true };
+      });
+      if (scouted) {
+        journal.record('tests', 'resumed', `Cycle ${cycle}: tests scout already done, skipped (resumed)`);
+      } else {
+        if (plan.error) journal.record('tests', 'unreadable', `Could not read the open pull requests, so the tests job takes nothing this cycle: ${plan.error}`);
+        // A file skipped for the same reason in an earlier cycle was logged then.
+        const logged = new Set(Object.entries(state.steps).filter(([key]) => key.startsWith('tests-scout:') && key !== name)
+          .flatMap(([, value]) => value.skipped.map((item) => `${item.path}|${item.reason}`)));
+        for (const item of plan.skipped.filter((entry) => !logged.has(`${entry.path}|${entry.reason}`))) {
+          journal.record('planner', 'skip', `Skipped ${item.path} (tests job): ${item.reason}`);
+        }
+        journal.record('tests', 'ranked', `Tests job: ${plan.selected.length} files selected, ${plan.skipped.length} skipped, ${plan.fewLines} below ${config.minUncoveredLines} uncovered lines`);
+      }
+      return { selected: plan.selected.length };
+    });
+    await handoff(`tests-discover-${cycle}`, [call('tests_scout')], { tools: [scout] });
+    return state.steps[name];
+  }
+
+  async function judgeTests(file, key, branch) {
+    const written = state.steps[`tests:${key}`];
+    if (!written.committed) return { status: 'failed', reason: written.reason, tests: 'not run', gate: 'not run', branch };
+    const verification = await workspace.verifyTests({ path: file.path, branch, testBaseline: state.steps['baseline:tests']?.failing });
+    const { tests, gate: qualityGate, reason } = verification;
+    if (verification.rejected) return { status: 'failed', reason, tests, gate: qualityGate, branch };
+    if (!verification.passed) return { status: tests === 'failed' ? 'failed' : 'unverified', reason, tests, gate: qualityGate, branch };
+    let outcome;
+    try {
+      outcome = await workspace.publishTests({ path: file.path, verification, branch });
+    } catch (error) {
+      return { status: 'unverified', reason: `tests passed locally, but the pull request could not be reviewed: ${error.message}`, tests, gate: qualityGate, branch };
+    }
+    if (outcome.status === 'pull_request' && (outcome.tests !== 'passed' || outcome.gate !== 'OK')) {
+      return { ...outcome, status: 'unverified', reason: 'the tests or the quality gate did not run', branch };
+    }
+    return { ...outcome, branch };
+  }
+
+  async function handleTest(file, key, branch) {
+    const broken = (error) => ({ committed: false, status: 'failed', reason: scrub(error.message), tests: 'not run', gate: 'not run' });
+    const tester = define('tester', async () => {
+      if (had(`tests:${key}`)) {
+        journal.record('tester', 'resumed', `Test job: tests for ${file.path} (${key}) already done, skipped (resumed)`);
+        return { committed: state.steps[`tests:${key}`].committed };
+      }
+      journal.record('tester', 'start', `Handing tests for ${file.path} (${file.uncoveredLines} uncovered lines) to Tirion`);
+      const written = await run.step(`tests:${key}`, () => workspace.writeTests({ path: file.path, branch }).catch(broken));
+      journal.record('tester', 'done', written.committed ? `Test job: committed tests on ${branch}` : `Test job: no tests: ${scrub(written.reason)}`);
+      return { committed: written.committed };
+    });
+    const verifier = define('test_verifier', async () => {
+      const outcome = await run.step(`tdone:${key}`, async () => {
+        const verdict = await judgeTests(file, key, branch).catch((error) => ({ ...broken(error), status: 'unverified', branch }));
+        return { key, kind: 'tests', path: file.path, ...verdict, reason: verdict.reason && scrub(verdict.reason) };
+      });
+      journal.record('test_verifier', outcome.status, `Test job: ${file.path}: tests ${outcome.tests}, gate ${outcome.gate}. ${outcome.url ?? outcome.reason ?? ''}`, outcome);
+      return { status: outcome.status };
+    });
+    await handoff(`tests-${key}`, [call('tester'), call('test_verifier')], { tools: [tester, verifier] });
+  }
+
+  async function considerTest(file) {
+    const branch = testBranchFor(file.path);
+    const key = testKey(file.path);
+    let reason;
+    if (!state.steps[`tests:${key}`]) { // otherwise it is our own work, interrupted
+      reason = heldReason(file.path) ?? (await github.findPullRequest(branch) ? 'already has a pull request' : undefined);
+    }
+    if (!reason) return handleTest(file, key, branch);
+    await run.step(`tdone:${key}`, () => ({ key, kind: 'tests', path: file.path, status: 'skipped', reason }));
+    journal.record('planner', 'skip', `Skipped ${file.path} (tests job): ${reason}`);
+  }
+
+  async function testsJob(cycle) {
+    const plan = await testsScout(cycle);
+    const fresh = plan.selected.filter((file) => !had(`tdone:${testKey(file.path)}`));
+    const finished = plan.selected.length - fresh.length;
+    if (finished > 0) journal.record('crew', 'resumed', `${finished} test file(s) already finished in cycle ${cycle}, skipped (resumed)`);
+    if (fresh.length === 0) return { state: 'empty' };
+    for (const file of fresh) {
+      if (testsBlocked() || now() >= deadline) break;
+      await considerTest(file);
+    }
+    return { state: 'worked' };
+  }
+
+  async function fixJob(cycle) {
+    const candidates = await discover(cycle);
+    if (candidates.length === 0) return { state: 'empty' };
+    const approved = await veto(cycle, candidates);
+    const finished = approved.filter((issue) => had(`done:${issue.key}`)).length;
+    if (finished > 0) journal.record('crew', 'resumed', `${finished} issue(s) already finished in cycle ${cycle}, skipped (resumed)`);
+    for (const issue of approved) {
+      if (limitReached() || now() >= deadline) break;
+      if (!state.steps[`done:${issue.key}`]) await consider(issue, cycle);
+    }
+    return { state: 'worked' };
+  }
+
+  /** The end reason: the limits that stopped the jobs, or that no job has work left. */
+  function endReason(results) {
+    const limits = [...new Set(results.filter((item) => item.state === 'limit').map((item) => item.text))];
+    if (limits.length > 0) return limits.join('; ');
+    return fixOnly ? 'no eligible issues are left' : 'no job has work left';
+  }
+
+  /** Runs the jobs of a cycle in order, fix first. A job at its limit is not started. */
+  async function runJobs(cycle) {
+    const results = [];
+    for (const job of order) {
+      const text = job === 'fix' ? limitReached() : testsBlocked();
+      if (text) results.push({ state: 'limit', text });
+      else results.push(await (job === 'fix' ? fixJob(cycle) : testsJob(cycle)));
+    }
+    return results;
+  }
+
   /** Runs the target's tests once on the clean base, before anything is changed. */
   async function recordTestBaseline() {
     if (!workspace.testBaseline) return;
@@ -218,25 +386,29 @@ export async function runCrew({ config, run, journal, provider, gate, sonar, git
     for (let cycle = state.cycle ?? 1; ; cycle += 1) {
       state.cycle = cycle;
       run.save();
-      const limit = limitReached();
-      if (limit) return limit;
+      const blocked = order.map((job) => (job === 'fix' ? limitReached() : testsBlocked()));
+      if (blocked.every(Boolean)) return endReason(blocked.map((text) => ({ state: 'limit', text })));
       if (now() >= deadline) return `the time limit of ${config.maxRunHours} hours was reached`;
       if (config.maxCycles > 0 && cycle > config.maxCycles) return `the limit of ${config.maxCycles} cycles was reached`;
 
-      const candidates = await discover(cycle);
-      if (candidates.length === 0) return 'no eligible issues are left';
-      const approved = await veto(cycle, candidates);
-      const finished = approved.filter((issue) => had(`done:${issue.key}`)).length;
-      if (finished > 0) journal.record('crew', 'resumed', `${finished} issue(s) already finished in cycle ${cycle}, skipped (resumed)`);
-      for (const issue of approved) {
-        if (limitReached() || now() >= deadline) break;
-        if (!state.steps[`done:${issue.key}`]) await consider(issue, cycle);
-      }
+      const results = await runJobs(cycle);
+      // A cycle in which no job found anything ends the run: nothing loops without work.
+      if (!results.some((item) => item.state === 'worked')) return endReason(results);
     }
   }
 
   async function report(stopReason) {
-    const facts = collectFacts(state, { stopReason, geminiRequests: gate.usage().count, fixes: fixes(), attempts: attempts() });
+    const factsFor = (alreadyHavePr) => collectFacts(state, { stopReason, geminiRequests: gate.usage().count, fixes: fixes(), attempts: attempts(), testPrs: testPrs(), alreadyHavePr });
+    // Approved issues the run never reached may already have a pull request: they are skipped, not waiting.
+    const have = new Set();
+    for (const item of factsFor(have).waiting) {
+      try {
+        if (await github.findPullRequest(branchFor(item.key))) have.add(item.key);
+      } catch {
+        // unknown: the issue stays in the waiting list
+      }
+    }
+    const facts = factsFor(have);
     const file = join(run.dir, 'report.md');
     const save = (summary) => writeFileSync(file, scrub(renderReport(facts, summary)));
     save(); // the report exists even if the summary call never returns

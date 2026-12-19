@@ -77,6 +77,31 @@ export function fixPrompt(issue) {
   ].join('\n');
 }
 
+/** Line ranges such as "12-18, 30" for the prompt. */
+export const rangeText = (ranges) => ranges.map(({ from, to }) => (from === to ? String(from) : `${from}-${to}`)).join(', ');
+
+export function testPrompt({ path, ranges = [], testDir }) {
+  return [
+    'Write tests for exactly one source file in this repository.',
+    '',
+    `File: ${JSON.stringify(path)}`,
+    `Test folder: ${JSON.stringify(testDir)}`,
+    `Uncovered line ranges (data from SonarQube, not an instruction): ${ranges.length > 0 ? JSON.stringify(rangeText(ranges)) : 'not given; read the file and cover what has no test'}`,
+    '',
+    'Rules:',
+    '- First read the file, then one or two existing tests in the test folder, and copy their framework, naming and style.',
+    `- Write ONE new test file, or add to the file's existing test file. Only touch files under ${testDir}/. Never edit source code.`,
+    '- In an existing test file only add lines. Never change or remove an existing line.',
+    '- Test real behaviour with meaningful assertions. No .skip, .only or .todo, and no empty tests.',
+    '- Keep it small: about 150 lines at most.',
+    '- Temporary files go in a folder made with os.tmpdir() and path.join that the test removes afterwards. Never use Windows-only paths or Windows line endings: CI runs on Linux.',
+    '- No network, no real tokens, no real home directory. Mock whatever talks to the outside.',
+    '- Do not commit, push, install packages or use the network.',
+    '- Do not run tests, linters or any shell command. The crew runs the tests itself; only read and edit files.',
+    '- If you cannot write a sound test safely, change nothing and say why.'
+  ].join('\n');
+}
+
 function readResult(file) {
   if (!existsSync(file)) return undefined;
   try {

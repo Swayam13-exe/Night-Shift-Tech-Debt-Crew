@@ -5,17 +5,18 @@ import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { commitFix } from './change.js';
+import { commitFix, commitTests, testsTitle } from './change.js';
+import { uncoveredRanges } from './rank.js';
 import { removeDir } from './fsutil.js';
 import { authEnv, changedFiles, git, prepareWorktree, removeWorktree, restoreWorktree } from './git.js';
 import { run } from './proc.js';
 import { publishFix } from './publish.js';
 import { reviewPullRequest } from './review.js';
-import { clip, fixPrompt, runTirion, workerEnv } from './tirion.js';
+import { clip, fixPrompt, runTirion, testPrompt, workerEnv } from './tirion.js';
 import { toolPath } from './tools.js';
-import { runTests, verifyFix } from './verify.js';
+import { runTests, verifyFix, verifyTests } from './verify.js';
 
-export function createWorkspace({ config, sonar, github, treesDir, env = process.env, worker = runTirion, verifier = verifyFix, publisher = publishFix, reviewer = reviewPullRequest, fetchBase, warn = () => {} }) {
+export function createWorkspace({ config, sonar, github, treesDir, env = process.env, worker = runTirion, verifier = verifyFix, testVerifier = verifyTests, publisher = publishFix, reviewer = reviewPullRequest, fetchBase, warn = () => {} }) {
   const repoDir = resolve(config.targetRepoDir);
   const baseRef = `origin/${config.targetBaseBranch}`;
   // Setup, tests and git in a worktree never see the crew's secrets.
@@ -86,6 +87,40 @@ export function createWorkspace({ config, sonar, github, treesDir, env = process
         return { committed: false, reason: `Tirion exited ${result.exitCode} (${result.classification ?? 'no result'}): ${detail}` };
       }
       return commitFix({ worktree: dir, issue, before });
+    },
+
+    /** Hands a file to Tirion for tests and commits what it wrote. The verifier decides whether it stays. */
+    async writeTests({ path, branch }) {
+      const dir = treeOf(branch);
+      await prepareWorktree({ repoDir, dir, branch, baseRef });
+      await setup(dir);
+      const before = (await changedFiles(dir)).map((file) => file.path);
+      const ranges = uncoveredRanges(await sonar.lineHits(path));
+      const result = await worker({
+        prompt: testPrompt({ path, ranges, testDir: config.targetTestDir }), worktree: dir, workDir: `${dir}.work`,
+        timeoutSeconds: config.fixTimeoutSeconds, vortex, env
+      });
+      if (!result.ok) {
+        return { committed: false, reason: `Tirion exited ${result.exitCode} (${result.classification ?? 'no result'}): ${clip(result.diagnostics, 500)}` };
+      }
+      return commitTests({ worktree: dir, path, before });
+    },
+
+    async verifyTests({ branch, testBaseline }) {
+      const worktree = await reopen(branch);
+      return testVerifier({ testBaseline, worktree, config, env: clean, cleanup: () => restoreWorktree(worktree) });
+    },
+
+    /** Same push, draft pull request and review as a fix; only the title, body and evidence differ. */
+    async publishTests({ path, verification, branch }) {
+      const pr = await publisher({
+        github, verification, branch, worktree: treeOf(branch), base: config.targetBaseBranch, env: authEnv(config.githubToken, clean),
+        title: testsTitle(path), details: [`- Tests for \`${path}\``]
+      });
+      return reviewer({
+        github, sonar, pr, verification, branch, job: { path, lines: [`- Tests added for: \`${path}\``] },
+        required: config.requiredChecks, timeoutMs: config.checksTimeoutMinutes * 60_000
+      });
     },
 
     async verify({ branch, testBaseline }) {

@@ -83,7 +83,7 @@ test('the repeat on the tmp race absorbs test/unit/tmp-6 only once the debris of
 test('passes locally with the tests alone, and leaves the gate to the pull request', async () => {
   const result = await verify();
   assert.deepEqual([result.passed, result.tests, result.gate], [true, 'passed', 'not run']);
-  assert.match(result.summary, /0 new/);
+  assert.equal(result.summary, 'no new failures (0 known failing on the clean base)');
 });
 
 test('reports the first check that fails', async () => {

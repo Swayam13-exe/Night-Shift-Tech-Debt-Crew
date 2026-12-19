@@ -43,7 +43,37 @@ async function waitForGate({ sonar, number, deadline, pollMs, sleep, now }) {
 
 const failedConditions = (gate) => (gate?.conditions ?? []).filter((item) => item.status === 'ERROR').map((item) => item.metricKey);
 
-function evidence({ issue, verification, checks, gate, verdict }) {
+const percent = (value) => (Number.isInteger(value * 10) ? value.toFixed(1) : String(value));
+
+/** A report phrase for a file's coverage numbers; a number that was not read says "not measured". */
+export function coverageSummary(path, coverage) {
+  if (!coverage) return `coverage of ${path}: not measured`;
+  const on = (value) => (value === null || value === undefined ? 'not measured' : `${percent(value)}%`);
+  return `coverage of ${path}: ${on(coverage.main)} on main, ${on(coverage.pr)} on this PR`;
+}
+
+/** The evidence line for a file's coverage. A number SonarQube did not give is never replaced by another. */
+export function coverageLine(path, { main, pr }) {
+  const onMain = main === null ? 'not measured' : `${percent(main)}%`;
+  if (pr === null) {
+    return `- Coverage: not measured (SonarQube has no coverage for this file on the pull request); on main: ${onMain}`;
+  }
+  return `- Coverage of \`${path}\`: ${onMain} on main, ${percent(pr)}% on this PR`;
+}
+
+/** Reads the file's coverage on main and on the pull request. Waits (bounded) for the analysis to show it when asked. */
+async function readCoverageNumbers({ sonar, path, number, wait, waitMs, pollMs, sleep, now }) {
+  const read = (options) => Promise.resolve(sonar.fileCoverage(path, options)).then((item) => item?.coverage ?? null, () => null);
+  const end = now() + waitMs;
+  let pr = await read({ pullRequest: number });
+  while (pr === null && wait && now() + pollMs <= end) {
+    await sleep(pollMs);
+    pr = await read({ pullRequest: number });
+  }
+  return { main: await read(), pr };
+}
+
+function evidence({ issue, job, verification, checks, gate, verdict, coverage }) {
   const conditions = failedConditions(gate);
   const checksLine = {
     green: 'all required checks passed',
@@ -54,9 +84,9 @@ function evidence({ issue, verification, checks, gate, verdict }) {
   return [
     '### Night crew evidence',
     '',
-    `- Rule: \`${issue.rule}\` (SonarQube issue \`${issue.key}\`)`,
-    `- File: \`${issue.path}\``,
+    ...(job?.lines ?? [`- Rule: \`${issue.rule}\` (SonarQube issue \`${issue.key}\`)`, `- File: \`${issue.path}\``]),
     `- Tests against the clean-base baseline: ${verification.summary ?? verification.tests}`,
+    ...(coverage ? [coverageLine(job.path, coverage)] : []),
     `- Required checks: ${checksLine}`,
     `- SonarQube quality gate for this pull request: ${gateLine}`,
     `- Verdict: ${verdict}`
@@ -70,15 +100,20 @@ function evidence({ issue, verification, checks, gate, verdict }) {
  * the pull request stays a draft for a person.
  */
 export async function reviewPullRequest({
-  github, sonar, pr, issue, verification, branch, required, timeoutMs = 600_000, pollMs = 15_000, sleep = delay, now = Date.now
+  github, sonar, pr, issue, job, verification, branch, required, timeoutMs = 600_000, pollMs = 15_000, sleep = delay, now = Date.now,
+  coverageWaitMs = 120_000
 }) {
   const deadline = now() + timeoutMs;
   const base = { url: pr.url, tests: verification.tests, branch };
 
   const settle = async (status, gate, checks, reason) => {
     const verdict = status === 'pull_request' ? 'passed, marked ready for review' : reason;
-    await github.comment(pr.number, evidence({ issue, verification, checks, gate, verdict }));
-    return { ...base, status, reason, gate: gate?.status ?? 'not run' };
+    // Only a tests job (job.path) reports coverage; it waits for the analysis only when the pull request passed.
+    const coverage = job?.path
+      ? await readCoverageNumbers({ sonar, path: job.path, number: pr.number, wait: status === 'pull_request', waitMs: coverageWaitMs, pollMs, sleep, now })
+      : undefined;
+    await github.comment(pr.number, evidence({ issue, job, verification, checks, gate, verdict, coverage }));
+    return { ...base, status, reason, gate: gate?.status ?? 'not run', ...(coverage ? { coverage } : {}) };
   };
 
   /** Closes the pull request, which already carries the comment saying why. */

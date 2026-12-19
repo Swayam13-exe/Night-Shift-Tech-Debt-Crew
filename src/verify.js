@@ -2,8 +2,10 @@
 // result with passed: true may be pushed as a draft pull request. The quality gate
 // is read later, per pull request (src/review.js), so it is 'not run' here.
 
+import { posix } from 'node:path';
 import { changedFiles, git } from './git.js';
 import { run as runProcess } from './proc.js';
+import { CODE_FILE } from './select.js';
 import { looksLikeTmpRace, newFailures, parseFailures } from './testresults.js';
 
 /**
@@ -46,7 +48,11 @@ export async function verifyFix({ testBaseline = [], worktree, config, env, run 
     return { ...result, skipped: true, reason: SWAP_REASON };
   }
 
-  // A fix passes if it adds no failing test beyond the failures of the clean base.
+  return judgeSuite({ testBaseline, worktree, config, env, run, cleanup, before, result });
+}
+
+/** The full suite against the clean-base baseline: a change passes if it adds no failing test beyond it. */
+async function judgeSuite({ testBaseline, worktree, config, env, run, cleanup, before, result }) {
   const tests = await runTests({ config, worktree, env, run, cleanup });
   const added = tests.ok ? [] : (tests.failing ?? ['unnamed failure']);
   const beyond = tests.failing === null ? added : newFailures(added, testBaseline);
@@ -58,6 +64,120 @@ export async function verifyFix({ testBaseline = [], worktree, config, env, run 
   if (touched.length > 0) return { ...result, reason: `the tests modified tracked files: ${touched.map((file) => file.path).join(', ')}` };
 
   const failing = tests.failing ?? [];
-  const summary = `passed: ${failing.length} failing, ${testBaseline.length} in the clean-base baseline, 0 new`;
-  return { ...result, passed: true, summary };
+  const summary = `no new failures (${testBaseline.length} known failing on the clean base)`;
+  return { ...result, passed: true, summary, failing: failing.length };
+}
+
+const SAFE_PATH = /^[\w./-]+$/;
+const SKIPPED_TEST = /\.(?:skip|only|todo)\b|\bx(?:it|describe)\s*\(|\b(?:skip|todo|only)\s*:\s*(?:true|['"`])/;
+// Tested on text with all white space removed, so the layout of the test does not matter.
+const EMPTY_TEST = /\b(?:it|test)\(['"`][^'"`]*['"`],(?:async)?(?:\([^()]*\)=>|function\([^()]*\))\{\}\)/;
+const ASSERTION = /\b(?:assert(?:\.\w+)*|expect|t\.assert(?:\.\w+)*|t\.(?:equal|deepEqual|ok|throws|rejects|is|same|match|true|false))\s*\(/;
+const TOKEN_SHAPES = [
+  /\bgh[opsur]_[A-Za-z0-9]{20,}/, /\bgithub_pat_[A-Za-z0-9_]{20,}/, /\bAIza[\w-]{30,}/, /\bsq[pua]_[0-9a-f]{20,}/,
+  /\bxox[abprs]-[A-Za-z0-9-]{10,}/, /\bAKIA[0-9A-Z]{16}\b/, /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
+  /\bBearer\s+[\w.-]{20,}/, /(?:token|secret|passw\w*|api[_-]?key)\w*['"]?\s*[:=]\s*['"][\w+/=-]{24,}['"]/i
+];
+
+/** Entries of `git diff --raw -z`: { status, oldMode, newMode, paths }. */
+export function parseRaw(output) {
+  const parts = String(output).split('\0');
+  const entries = [];
+  for (let at = 0; at < parts.length; at += 1) {
+    if (!parts[at].startsWith(':')) continue;
+    const [oldMode, newMode, , , status] = parts[at].slice(1).split(' ');
+    const count = /^[RC]/.test(status) ? 2 : 1;
+    entries.push({ status, oldMode, newMode, paths: parts.slice(at + 1, at + 1 + count) });
+    at += count;
+  }
+  return entries;
+}
+
+/** Added lines and the number of removed lines per file of a `git diff -U0`. */
+export function parseDiff(diff) {
+  const files = new Map();
+  let current;
+  let header = false;
+  for (const line of String(diff).split('\n')) {
+    if (line.startsWith('diff --git ')) {
+      header = true;
+      current = undefined;
+    } else if (header) {
+      if (line.startsWith('+++ ') && line !== '+++ /dev/null') {
+        current = { added: [], removed: 0 };
+        files.set(line.slice(4).replace(/^b\//, ''), current);
+      } else if (line.startsWith('@@')) header = false;
+    } else if (current && line.startsWith('+')) current.added.push(line.slice(1));
+    else if (current && line.startsWith('-')) current.removed += 1;
+  }
+  return files;
+}
+
+function entryProblem({ status, oldMode, newMode, paths }, testDir) {
+  if (status.startsWith('D')) return `the worker deleted a file: ${paths[0]}`;
+  if (/^[RC]/.test(status)) return `the worker renamed or copied a file: ${paths.join(' -> ')}`;
+  if (oldMode === '120000' || newMode === '120000') return `the worker added or changed a symlink: ${paths[0]}`;
+  if (status !== 'A' && status !== 'M') return `the worker made a change of type ${status}: ${paths[0]}`;
+  if (newMode !== '100644' || (status === 'M' && oldMode !== newMode)) return `the worker changed a file mode: ${paths[0]}`;
+  const [path] = paths;
+  const clean = posix.normalize(path.replaceAll('\\', '/'));
+  if (posix.isAbsolute(clean) || !clean.startsWith(`${testDir}/`) || clean.split('/').includes('..')) {
+    return `the worker changed a file outside ${testDir}/: ${path}`;
+  }
+  if (!SAFE_PATH.test(path)) return `the worker used unusual characters in a path: ${path}`;
+  return undefined;
+}
+
+/**
+ * The first reason a tests change may not be pushed, or undefined. `entries` come from
+ * parseRaw, `diff` is the unified=0 diff of the same change. Content rules read only the added lines.
+ */
+export function checkTestChange({ entries, diff, testDir }) {
+  if (entries.length === 0) return 'the worker changed nothing';
+  for (const entry of entries) {
+    const problem = entryProblem(entry, testDir);
+    if (problem) return problem;
+  }
+  const files = parseDiff(diff);
+  for (const { paths: [path] } of entries) {
+    const { added = [], removed = 0 } = files.get(path) ?? {};
+    const text = added.join('\n');
+    if (removed > 0) return `the worker removed or changed ${removed} existing line(s) in ${path}`;
+    if (added.some((line) => line.endsWith('\r'))) return `the worker used Windows line endings in ${path}`;
+    if (SKIPPED_TEST.test(text)) return `the worker added a skipped, only or todo test in ${path}`;
+    if (EMPTY_TEST.test(text.replaceAll(/\s+/g, ''))) return `the worker added an empty test in ${path}`;
+    if (TOKEN_SHAPES.some((shape) => shape.test(text))) return `the worker added a token-shaped string in ${path}`;
+    if (!ASSERTION.test(text)) return `the added lines of ${path} hold no assertion call`;
+  }
+  return undefined;
+}
+
+/**
+ * Local checks of the committed tests change, in order: what it touches and adds, the changed
+ * test files run alone twice, then the full suite against the clean-base baseline.
+ * `env` must not hold the crew's secrets. `base` is the commit before the tests commit.
+ */
+export async function verifyTests({ testBaseline = [], worktree, config, env, run = runProcess, cleanup, base = 'HEAD~1' }) {
+  const result = { passed: false, tests: 'not run', gate: 'not run' };
+  const reject = (reason) => ({ ...result, rejected: true, reason });
+  const before = (await changedFiles(worktree)).map((file) => file.path);
+
+  const entries = parseRaw(await git(worktree, ['diff', '--raw', '-z', '-M', '-C', '--no-abbrev', base, 'HEAD']));
+  const diff = await git(worktree, ['-c', 'core.quotePath=false', 'diff', '--unified=0', '--no-color', '-M', '-C', base, 'HEAD']);
+  const problem = checkTestChange({ entries, diff, testDir: config.targetTestDir });
+  if (problem) return reject(problem);
+
+  const options = { cwd: worktree, env: { ...env, ...config.targetTestEnv }, shell: true, timeoutMs: config.fixTimeoutSeconds * 1000 };
+  const changed = entries.map((entry) => entry.paths[0]).filter((path) => CODE_FILE.test(path));
+  if (changed.length === 0) return reject('no test file was added or changed');
+  for (const path of changed) {
+    for (const attempt of [1, 2]) {
+      const alone = await run(`${config.targetTestFileCommand} ${path}`, [], options);
+      if (alone.timedOut) return { ...result, reason: `${path} timed out when run alone (run ${attempt} of 2)` };
+      if (!alone.ok) return { ...result, tests: 'failed', reason: `${path} failed when run alone (run ${attempt} of 2)` };
+      await cleanup?.();
+    }
+  }
+  const suite = await judgeSuite({ testBaseline, worktree, config, env, run, cleanup, before, result });
+  return suite.passed ? { ...suite, summary: `${suite.summary}; ${changed.join(', ')} passed alone, twice` } : suite;
 }

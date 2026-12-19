@@ -53,6 +53,63 @@ test('reads the gate of a pull request by its number', async () => {
   assert.equal(seen[1].url.searchParams.get('pullRequest'), '7');
 });
 
+test('lists files by uncovered lines through component_tree, read-only', async () => {
+  const { seen, fetchImpl } = fakeFetch([
+    { body: { components: [{ key: 'o_r:a.js' }], paging: { total: 2 } } },
+    { body: { components: [{ key: 'o_r:b.js' }], paging: { total: 2 } } }
+  ]);
+  const files = await client(fetchImpl).coverageFiles();
+  assert.deepEqual(files.map((file) => file.key), ['o_r:a.js', 'o_r:b.js']);
+  const params = seen[0].url.searchParams;
+  assert.equal(seen[0].url.pathname, '/api/measures/component_tree');
+  assert.equal(params.get('component'), 'o_r');
+  assert.equal(params.get('qualifiers'), 'FIL');
+  assert.equal(params.get('metricKeys'), 'coverage,uncovered_lines,lines_to_cover');
+  assert.equal(params.get('metricSort'), 'uncovered_lines');
+  assert.equal(params.get('asc'), 'false');
+  assert.equal(seen[0].options.method, undefined);
+  assert.equal(seen[1].url.searchParams.get('p'), '2');
+});
+
+test('reads one file coverage on a pull request and says null when absent', async () => {
+  const { seen, fetchImpl } = fakeFetch([
+    { body: { component: { measures: [{ metric: 'coverage', value: '78.5' }, { metric: 'uncovered_lines', value: '4' }] } } },
+    { body: { component: { measures: [] } } },
+    { body: { component: { measures: [{ metric: 'coverage_line_hits_data', value: '1=1;2=0' }] } } }
+  ]);
+  const sonar = client(fetchImpl);
+  assert.deepEqual(await sonar.fileCoverage('lib/x.js', { pullRequest: 7 }), { coverage: 78.5, uncoveredLines: 4, linesToCover: null });
+  assert.equal(seen[0].url.searchParams.get('component'), 'o_r:lib/x.js');
+  assert.equal(seen[0].url.searchParams.get('pullRequest'), '7');
+  assert.deepEqual(await sonar.fileCoverage('lib/x.js'), { coverage: null, uncoveredLines: null, linesToCover: null });
+  assert.equal(await sonar.lineHits('lib/x.js'), '1=1;2=0');
+});
+
+test('leaves undefined parameters out of the query string', async () => {
+  const { seen, fetchImpl } = fakeFetch([{ body: { issues: [], paging: { total: 0 } } }, { body: { component: { measures: [] } } }]);
+  const sonar = client(fetchImpl);
+  await sonar.openIssues();
+  await sonar.fileCoverage('a.js');
+  for (const { url } of seen) {
+    assert.equal(String(url).includes('undefined'), false);
+    for (const name of ['branch', 'pullRequest', 'organization']) assert.equal(url.searchParams.has(name), false);
+  }
+});
+
+test('file coverage and line hits say "not measured" instead of throwing', async () => {
+  const none = { coverage: null, uncoveredLines: null, linesToCover: null };
+  for (const status of [404, 403]) {
+    const sonar = client(fakeFetch([{ status }, { status }]).fetchImpl);
+    assert.deepEqual(await sonar.fileCoverage('a.js'), none);
+    assert.equal(await sonar.lineHits('a.js'), undefined);
+  }
+  const busy = fakeFetch(Array.from({ length: 8 }, () => ({ status: 503 })));
+  const sonar = client(busy.fetchImpl);
+  assert.deepEqual(await sonar.fileCoverage('a.js'), none);
+  assert.equal(await sonar.lineHits('a.js'), undefined);
+  assert.equal(busy.seen.length, 8);
+});
+
 test('gives up at once on a refused request and after repeated server errors', async () => {
   await assert.rejects(client(fakeFetch([{ status: 401 }]).fetchImpl).openIssues(), /401/);
   const busy = fakeFetch(Array.from({ length: 4 }, () => ({ status: 503 })));
