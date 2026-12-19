@@ -66,7 +66,9 @@ async function readCoverageNumbers({ sonar, path, number, wait, waitMs, pollMs, 
   const read = (options) => Promise.resolve(sonar.fileCoverage(path, options)).then((item) => item?.coverage ?? null, () => null);
   const end = now() + waitMs;
   let pr = await read({ pullRequest: number });
-  while (pr === null && wait && now() + pollMs <= end) {
+  // Each round pauses once and reads again; it ends when the data shows or the next pause would pass the deadline.
+  for (let attempt = 0; wait && pr === null; attempt += 1) {
+    if (now() + pollMs > end) break;
     await sleep(pollMs);
     pr = await read({ pullRequest: number });
   }

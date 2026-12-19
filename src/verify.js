@@ -77,8 +77,100 @@ const ASSERTION = /\b(?:assert(?:\.\w+)*|expect|t\.assert(?:\.\w+)*|t\.(?:equal|
 const TOKEN_SHAPES = [
   /\bgh[opsur]_[A-Za-z0-9]{20,}/, /\bgithub_pat_[A-Za-z0-9_]{20,}/, /\bAIza[\w-]{30,}/, /\bsq[pua]_[0-9a-f]{20,}/,
   /\bxox[abprs]-[A-Za-z0-9-]{10,}/, /\bAKIA[0-9A-Z]{16}\b/, /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
-  /\bBearer\s+[\w.-]{20,}/, /(?:token|secret|passw\w*|api[_-]?key)\w*['"]?\s*[:=]\s*['"][\w+/=-]{24,}['"]/i
+  /\bBearer\s+[\w.-]{20,}/
 ];
+
+const isWordChar = (char) => {
+  if (char === undefined) return false;
+  const code = char.charCodeAt(0);
+  return (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || code === 95;
+};
+const isSpaceChar = (char) => char !== undefined && char.trim() === '';
+const isQuote = (char) => char === "'" || char === '"' || char === '`';
+const skipSpace = (text, at) => {
+  let place = at;
+  while (isSpaceChar(text[place])) place += 1;
+  return place;
+};
+
+const SECRET_WORDS = ['token', 'secret', 'passw', 'api_key', 'api-key', 'apikey'];
+
+/** After a secret-like name: an optional quote, then : or =, then a quoted value of 24 or more key characters. */
+function secretValueAfter(text, at) {
+  let place = at;
+  if (text[place] === '"' || text[place] === "'") place += 1;
+  place = skipSpace(text, place);
+  if (text[place] !== ':' && text[place] !== '=') return false;
+  place = skipSpace(text, place + 1);
+  if (text[place] !== '"' && text[place] !== "'") return false;
+  place += 1;
+  const start = place;
+  while (place < text.length && (isWordChar(text[place]) || '+/=-'.includes(text[place]))) place += 1;
+  return place - start >= 24 && (text[place] === '"' || text[place] === "'");
+}
+
+/** True for text such as `apiKey: "<24+ key characters>"`. Linear time; names match in any ASCII case. */
+export function looksLikeSecretAssignment(text) {
+  const lower = String(text).replaceAll(/[A-Z]/g, (char) => char.toLowerCase());
+  let runEnd = -1;
+  for (let at = 0; at < lower.length; at += 1) {
+    const word = SECRET_WORDS.find((name) => lower.startsWith(name, at));
+    if (word === undefined) continue;
+    let end = at + word.length;
+    if (end <= runEnd) continue; // the same run of word characters was already judged
+    while (isWordChar(lower[end])) end += 1;
+    runEnd = end;
+    if (secretValueAfter(lower, end)) return true;
+  }
+  return false;
+}
+
+const IMPORT_WORDS = ['from', 'import', 'require'];
+
+/** The quoted specifier after from, import or require at `at`, as { text, end }, or undefined. */
+function specifierAfter(text, at) {
+  let place = skipSpace(text, at);
+  if (text[place] === '(') place = skipSpace(text, place + 1);
+  if (!isQuote(text[place])) return undefined;
+  place += 1;
+  const start = place;
+  while (place < text.length && !isQuote(text[place]) && text[place] !== '\n') place += 1;
+  if (place === start || !isQuote(text[place])) return undefined;
+  return { text: text.slice(start, place), end: place + 1 };
+}
+
+/**
+ * The quoted specifiers that follow from, import or require. By default a match is not
+ * searched again; with `overlap` every keyword is tried on its own. Linear time.
+ */
+export function importSpecifiers(text, { overlap = false } = {}) {
+  const found = [];
+  for (let at = 0; at < text.length;) {
+    const word = IMPORT_WORDS.find((name) => text.startsWith(name, at));
+    const spec = word !== undefined && !isWordChar(text[at - 1]) ? specifierAfter(text, at + word.length) : undefined;
+    if (spec === undefined) {
+      at += 1;
+    } else {
+      found.push(spec.text);
+      at = overlap ? at + 1 : spec.end;
+    }
+  }
+  return found;
+}
+
+const NETWORK_MODULES = ['http', 'https', 'net', 'dns', 'tls', 'child_process'];
+
+function isNetworkSpecifier(spec) {
+  const name = spec.startsWith('node:') ? spec.slice('node:'.length) : spec;
+  return NETWORK_MODULES.some((module) => {
+    if (!name.startsWith(module)) return false;
+    const rest = name.slice(module.length);
+    return rest === '' || (rest[0] === '/' && rest.length > 1 && [...rest.slice(1)].every((char) => char === '/' || isWordChar(char)));
+  });
+}
+
+/** True when the line imports or requires http, https, net, dns, tls or child_process (node: optional, sub-paths too). */
+export const importsNetworkModule = (line) => importSpecifiers(line, { overlap: true }).some(isNetworkSpecifier);
 
 /** Entries of `git diff --raw -z`: { status, oldMode, newMode, paths }. */
 export function parseRaw(output) {
@@ -154,8 +246,8 @@ export function checkTestChange({ entries, diff, testDir, sourcePath, packageNam
     if (added.some((line) => line.endsWith('\r'))) return `the worker used Windows line endings in ${path}`;
     if (SKIPPED_TEST.test(text)) return `the worker added a skipped, only or todo test in ${path}`;
     if (EMPTY_TEST.test(text.replaceAll(/\s+/g, ''))) return `the worker added an empty test in ${path}`;
-    if (TOKEN_SHAPES.some((shape) => shape.test(text))) return `the worker added a token-shaped string in ${path}`;
-    const outside = added.findIndex((line) => NETWORK.some((shape) => shape.test(line)));
+    if (TOKEN_SHAPES.some((shape) => shape.test(text)) || looksLikeSecretAssignment(text)) return `the worker added a token-shaped string in ${path}`;
+    const outside = added.findIndex((line) => importsNetworkModule(line) || NETWORK.some((shape) => shape.test(line)));
     if (outside !== -1) return `line ${numbers[outside]} of ${path} uses the network or starts a process (http, https, net, dns, tls, child_process, fetch, XMLHttpRequest)`;
     const trivial = added.findIndex((line) => TRIVIAL.some((shape) => shape.test(line)));
     if (trivial !== -1) return `line ${numbers[trivial]} of ${path} holds a trivial assertion that cannot fail`;
@@ -169,7 +261,6 @@ export function checkTestChange({ entries, diff, testDir, sourcePath, packageNam
 }
 
 const NETWORK = [
-  /\b(?:from|import|require)\s*\(?\s*['"`](?:node:)?(?:https?|net|dns|tls|child_process)(?:\/[\w/]+)?['"`]/,
   /(?<![\w$.])fetch\s*\(/, /\b(?:globalThis|global|window|self)\.fetch\s*\(/, /\bXMLHttpRequest\b/
 ];
 const LITERAL = String.raw`(true|false|null|undefined|-?\d+(?:\.\d+)?|'[^'\n]*'|"[^"\n]*"|\x60[^\x60\n]*\x60|[\w$]+(?:\.[\w$]+)*)`;
@@ -187,7 +278,7 @@ export function loadsSource(added, testPath, sourcePath, packageName) {
   const target = withoutExtension(sourcePath);
   const targets = new Set([target, ...(target.endsWith('/index') ? [target.slice(0, -'/index'.length)] : [])]);
   const text = added.join('\n');
-  for (const [, spec] of text.matchAll(/\b(?:from|import|require)\s*\(?\s*['"`]([^'"`\n]+)['"`]/g)) {
+  for (const spec of importSpecifiers(text)) {
     if (spec.startsWith('.')) {
       if (targets.has(withoutExtension(posix.join(posix.dirname(testPath), spec)))) return true;
     } else if (packageName && (spec === packageName || withoutExtension(spec).startsWith(`${packageName}/`) && targets.has(withoutExtension(spec.slice(packageName.length + 1))))) {

@@ -9,7 +9,7 @@ import { createGitHubClient, publishFix } from '../src/publish.js';
 import { reviewPullRequest } from '../src/review.js';
 import { selectTestTargets, testBranchFor } from '../src/select.js';
 import { testPrompt } from '../src/tirion.js';
-import { checkTestChange, loadsSource, parseDiff, parseRaw, verifyTests as verifyChange } from '../src/verify.js';
+import { checkTestChange, importSpecifiers, importsNetworkModule, loadsSource, looksLikeSecretAssignment, parseDiff, parseRaw, verifyTests as verifyChange } from '../src/verify.js';
 
 const verifyTests = (options) => verifyChange({ path: 'lib/a.js', ...options });
 
@@ -172,6 +172,54 @@ test('rejects trivial assertions on added lines', () => {
   for (const fine of ['assert.equal(add(1, 2), 3);', 'assert.equal(x, y);', 'assert.ok(result);', 'assert.equal(1, 2);', 'expect(add(1, 1)).toBe(2);']) assert.equal(bad(fine), undefined, fine);
 });
 
+// ---- linear-time helpers keep the old answers ----
+
+const OLD_SECRET = /(?:token|secret|passw\w*|api[_-]?key)\w*['"]?\s*[:=]\s*['"][\w+/=-]{24,}['"]/i;
+const OLD_NETWORK = /\b(?:from|import|require)\s*\(?\s*['"`](?:node:)?(?:https?|net|dns|tls|child_process)(?:\/[\w/]+)?['"`]/;
+const OLD_SPECS = (text) => [...text.matchAll(/\b(?:from|import|require)\s*\(?\s*['"`]([^'"`\n]+)['"`]/g)].map((match) => match[1]);
+const KEY = 'Ab1'.repeat(10);
+
+test('secret assignments are read the same as before, and hostile text is quick', () => {
+  const samples = [
+    `token = "${KEY}"`, `const apiKey = '${KEY}';`, `API_KEY:"${KEY}"`, `"password": "${KEY}"`, `secretValue='${KEY}'`,
+    `api-key = "${KEY}"`, `passw\n=\n"${KEY}"`, `token = "${KEY.slice(0, 23)}"`, `token = "${KEY}`, `token = ${KEY}`,
+    `token "${KEY}"`, `x = "${KEY}"`, `mytoken_x"='${KEY}'`, `tokentoken="${KEY}"`, `token = "${KEY} "`, `token = "a b${KEY}"`,
+    `TOKEN: '${KEY}"`, 'token', '', `secret:"${'a'.repeat(24)}"`, `apikey="${'+/=-'.repeat(6)}"`
+  ];
+  for (const sample of samples) assert.equal(looksLikeSecretAssignment(sample), OLD_SECRET.test(sample), sample);
+  assert.equal(looksLikeSecretAssignment(samples[0]), true);
+  assert.equal(looksLikeSecretAssignment(samples[7]), false);
+  const started = performance.now();
+  for (const hostile of ['token'.repeat(40_000), `token${' '.repeat(200_000)}x`, `token="${'a'.repeat(200_000)}`, `api_key${'_'.repeat(200_000)}`, 'token="'.repeat(30_000)]) {
+    assert.equal(looksLikeSecretAssignment(hostile), false);
+  }
+  assert.ok(performance.now() - started < 1000);
+});
+
+test('network imports are read the same as before, and hostile text is quick', () => {
+  const samples = [
+    'import http from "node:http";', 'const h = require("http");', 'import https from "https"', 'require(\'node:net\')', 'import dns from "node:dns"',
+    'import p from "dns/promises"', 'require("tls")', 'require( "child_process" )', 'from `node:child_process`', 'import("node:http")',
+    'require("httpx")', 'require("http/")', 'require("net//a_b")', 'require("nodehttp")', 'require("node:fs")', 'const http = 1;',
+    'myfrom "http"', 'from "http', 'require("a from \'http\'")', 'import\n"https"', 'require("http-proxy")', 'require("net.x")', ''
+  ];
+  for (const sample of samples) assert.equal(importsNetworkModule(sample), OLD_NETWORK.test(sample), sample);
+  const started = performance.now();
+  for (const hostile of [`from${' '.repeat(100_000)}x`, 'import('.repeat(15_000), `require("${'a'.repeat(100_000)}`, 'from "'.repeat(15_000), `from ${'"'.repeat(50_000)}`]) {
+    importsNetworkModule(hostile);
+    importSpecifiers(hostile);
+  }
+  assert.ok(performance.now() - started < 1000);
+});
+
+test('import specifiers are read the same as before', () => {
+  const texts = [
+    'const a = require("../lib/a");\nimport b from \'./b.js\';', 'import("x")\nfrom "y"', 'require("a from \'b\'")', 'from ""', 'import ""',
+    'import "a\nb"', 'xfrom "a"', 'from "a" from `b` require ( "c" )', 'require(', 'from \'a', '', 'import{x}from"y"'
+  ];
+  for (const text of texts) assert.deepEqual(importSpecifiers(text), OLD_SPECS(text), text);
+});
+
 test('parses raw and unified diffs', () => {
   const raw = ':000000 100644 0000 abc A\0test/a.test.js\0:100644 100644 a b R090\0test/o.js\0test/n.js\0';
   assert.deepEqual(parseRaw(raw).map((item) => [item.status, item.paths]), [['A', ['test/a.test.js']], ['R090', ['test/o.js', 'test/n.js']]]);
@@ -321,6 +369,23 @@ test('the evidence carries coverage on main and on the pull request', async () =
   assert.deepEqual(result.coverage, { main: 41, pr: 78.5 });
   assert.match(comments[0], /Coverage of `lib\/x\.js`: 41\.0% on main, 78\.5% on this PR/);
   assert.doesNotMatch(comments[0], /undefined/);
+});
+
+test('without a wait there is one read of the pull request and no pause', async () => {
+  const single = review({ pr: [{ coverage: null }] });
+  let slept = 0;
+  const advance = single.options.sleep;
+  single.options.sleep = async (ms) => { slept += 1; await advance(ms); };
+  const result = await reviewPullRequest({ ...single.options, pollMs: 10_000 });
+  assert.equal(result.coverage.pr, null);
+  assert.ok(slept > 0, 'a passing pull request still waits');
+  const failing = review({ pr: [{ coverage: null }], gate: 'ERROR' });
+  let pauses = 0;
+  const tick = failing.options.sleep;
+  failing.options.sleep = async (ms) => { pauses += 1; await tick(ms); };
+  await reviewPullRequest(failing.options);
+  assert.equal(pauses, 0);
+  assert.equal(failing.reads.filter((where) => where === 7).length, 1);
 });
 
 test('waits a bounded time for the pull request analysis to show coverage', async () => {
