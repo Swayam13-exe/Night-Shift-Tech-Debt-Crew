@@ -4,6 +4,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { trackChild } from './proc.js';
 import { toolPath } from './tools.js';
 
 const GRACE_MS = 60_000;
@@ -99,6 +100,7 @@ export function runTirion({ prompt, worktree, workDir, timeoutSeconds, vortex, e
       env: workerEnv(env, vortex),
       stdio: ['ignore', 'pipe', 'pipe']
     });
+    trackChild(child, 'tirion');
     // A backstop in case Tirion's own --timeout does not end the run. spawn's
     // timeout option stays armed when the command cannot start, so keep our own.
     const backstop = setTimeout(() => child.kill(), timeoutSeconds * 1000 + GRACE_MS);

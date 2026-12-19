@@ -43,6 +43,7 @@ const define = (name, execute) => tool({ name, description: name, inputSchema: {
 export async function runCrew({ config, run, journal, provider, gate, sonar, github, workspace, scrub = (text) => text, now = () => Date.now() }) {
   const { state } = run;
   const deadline = now() + config.maxRunHours * 3_600_000;
+  const had = (key) => Object.hasOwn(state.steps, key);
   const doneKeys = () => Object.keys(state.steps).filter((key) => key.startsWith('done:'));
   // Only verified fixes use up MAX_FIXES; every attempt that was not skipped uses up MAX_ATTEMPTS.
   const fixes = () => doneKeys().filter((key) => state.steps[key].status === 'pull_request').length;
@@ -76,15 +77,22 @@ export async function runCrew({ config, run, journal, provider, gate, sonar, git
   }
 
   async function discover(cycle) {
+    if (had(`scout:${cycle}`) && had(`plan:${cycle}`)) {
+      journal.record('scout', 'resumed', `Cycle ${cycle}: scout and planner rules already done, skipped (resumed)`);
+      return state.steps[`plan:${cycle}`].selected.slice(0, BATCH);
+    }
     const scout = define('scout', async () => {
+      const scouted = had(`scout:${cycle}`);
       const ranked = await run.step(`scout:${cycle}`, async () => {
         await workspace.sync();
         return rankIssues(await sonar.openIssues());
       });
-      journal.record('scout', 'ranked', `Ranked ${ranked.length} open issues`);
+      if (scouted) journal.record('scout', 'resumed', `Cycle ${cycle}: scout already done, skipped (resumed)`);
+      else journal.record('scout', 'ranked', `Ranked ${ranked.length} open issues`);
       return { open: ranked.length };
     });
     const rules = define('planner_rules', async () => {
+      const planned = had(`plan:${cycle}`);
       const plan = await run.step(`plan:${cycle}`, () => {
         const seen = new Set(doneKeys().map((key) => key.slice('done:'.length)));
         for (const [key, value] of Object.entries(state.steps)) {
@@ -94,6 +102,10 @@ export async function runCrew({ config, run, journal, provider, gate, sonar, git
         const fresh = state.steps[`scout:${cycle}`].filter((item) => !seen.has(item.key));
         return selectSafe(fresh, { ...workspace.snapshot(), maxMinutes: config.maxEffortMinutes, allowedRules: config.ruleAllowlist });
       });
+      if (planned) {
+        journal.record('planner', 'resumed', `Cycle ${cycle}: planner rules already done, skipped (resumed)`);
+        return { approved: plan.selected.length };
+      }
       for (const item of plan.skipped) journal.record('planner', 'skip', `Skipped ${item.path} (${item.key}): ${item.reason}`);
       journal.record('planner', 'rules', `Rules approved ${plan.selected.length}, skipped ${plan.skipped.length}`);
       return { approved: plan.selected.length };
@@ -103,6 +115,7 @@ export async function runCrew({ config, run, journal, provider, gate, sonar, git
   }
 
   async function veto(cycle, candidates) {
+    const vetoed = had(`veto:${cycle}`);
     const result = await run.step(`veto:${cycle}`, async () => {
       const listing = candidates
         .map((item) => JSON.stringify({ key: item.key, rule: item.rule, file: item.path, line: item.line, message: item.message }))
@@ -112,7 +125,8 @@ export async function runCrew({ config, run, journal, provider, gate, sonar, git
       if (vetoes === null) journal.record('planner', 'unreadable', 'The model reply could not be read; only the fixed rules apply');
       return { vetoed: vetoes ?? [] };
     });
-    for (const item of result.vetoed) journal.record('planner', 'veto', `Vetoed ${item.key}: ${item.reason}`);
+    if (vetoed) journal.record('planner', 'resumed', `Cycle ${cycle}: planner veto already done, skipped (resumed)`);
+    else for (const item of result.vetoed) journal.record('planner', 'veto', `Vetoed ${item.key}: ${item.reason}`);
     const rejected = new Set(result.vetoed.map((item) => item.key));
     return candidates.filter((item) => !rejected.has(item.key));
   }
@@ -156,6 +170,10 @@ export async function runCrew({ config, run, journal, provider, gate, sonar, git
     const branch = branchFor(issue.key);
     const broken = (error) => ({ committed: false, status: 'failed', reason: scrub(error.message), tests: 'not run', gate: 'not run' });
     const fixer = define('fixer', async () => {
+      if (had(`fix:${issue.key}`)) {
+        journal.record('fixer', 'resumed', `Fix for ${issue.path} (${issue.key}) already done, skipped (resumed)`);
+        return { committed: state.steps[`fix:${issue.key}`].committed };
+      }
       journal.record('fixer', 'start', `Handing ${issue.rule} in ${issue.path} to Tirion`);
       const fixed = await run.step(`fix:${issue.key}`, () => workspace.fix({ issue, branch }).catch(broken));
       journal.record('fixer', 'done', fixed.committed ? `Committed a fix on ${branch}` : `No fix: ${scrub(fixed.reason)}`);
@@ -183,11 +201,19 @@ export async function runCrew({ config, run, journal, provider, gate, sonar, git
   /** Runs the target's tests once on the clean base, before anything is changed. */
   async function recordTestBaseline() {
     if (!workspace.testBaseline) return;
+    if (had('baseline:tests')) {
+      journal.record('crew', 'resumed', 'Test baseline already done, skipped (resumed)');
+      return;
+    }
     const baseline = await run.step('baseline:tests', () => workspace.testBaseline());
     journal.record('crew', 'baseline', `Clean base has ${baseline.failing.length} failing tests, which a fix may not add to`);
   }
 
   async function work() {
+    if (workspace.prepare) {
+      await workspace.prepare();
+      journal.record('crew', 'cleaned', 'Removed the work folders of earlier runs');
+    }
     await recordTestBaseline();
     for (let cycle = state.cycle ?? 1; ; cycle += 1) {
       state.cycle = cycle;
@@ -199,7 +225,10 @@ export async function runCrew({ config, run, journal, provider, gate, sonar, git
 
       const candidates = await discover(cycle);
       if (candidates.length === 0) return 'no eligible issues are left';
-      for (const issue of await veto(cycle, candidates)) {
+      const approved = await veto(cycle, candidates);
+      const finished = approved.filter((issue) => had(`done:${issue.key}`)).length;
+      if (finished > 0) journal.record('crew', 'resumed', `${finished} issue(s) already finished in cycle ${cycle}, skipped (resumed)`);
+      for (const issue of approved) {
         if (limitReached() || now() >= deadline) break;
         if (!state.steps[`done:${issue.key}`]) await consider(issue, cycle);
       }
@@ -223,7 +252,7 @@ export async function runCrew({ config, run, journal, provider, gate, sonar, git
   }
 
   const verb = run.resumed ? 'Resuming' : 'Starting';
-  journal.record('crew', run.resumed ? 'resume' : 'start', `${verb} run ${state.runId}`);
+  journal.record('crew', run.resumed ? 'resume' : 'start', `${verb} run ${state.runId}${run.resumed ? ` (${Object.keys(state.steps).length} steps already saved)` : ''}`);
   let stopReason;
   let status = 'finished';
   try {

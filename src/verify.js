@@ -10,11 +10,13 @@ import { looksLikeTmpRace, newFailures, parseFailures } from './testresults.js';
  * Runs the target's tests. A run that fails only because of the known tmp-N race is
  * repeated once. `failing` is null when the run failed without naming a test.
  */
-export async function runTests({ config, worktree, env, run = runProcess }) {
+export async function runTests({ config, worktree, env, run = runProcess, cleanup }) {
   const options = { cwd: worktree, env: { ...env, ...config.targetTestEnv }, shell: true, timeoutMs: config.fixTimeoutSeconds * 1000 };
   let result = await run(config.targetTestCommand, [], options);
   let output = `${result.stdout}\n${result.stderr}`;
   if (!result.ok && !result.timedOut && looksLikeTmpRace(output)) {
+    // The race leaves test/unit/tmp-N behind. Repeating on top of it fails the same way.
+    await cleanup?.();
     result = await run(config.targetTestCommand, [], options);
     output = `${result.stdout}\n${result.stderr}`;
   }
@@ -35,7 +37,7 @@ export function swapsNumberGlobals(diff) {
 }
 
 /** `env` must not hold the crew's secrets: the tests run code the worker has edited. */
-export async function verifyFix({ testBaseline = [], worktree, config, env, run = runProcess }) {
+export async function verifyFix({ testBaseline = [], worktree, config, env, run = runProcess, cleanup }) {
   const result = { passed: false, tests: 'not run', gate: 'not run' };
   const before = (await changedFiles(worktree)).map((file) => file.path);
 
@@ -45,7 +47,7 @@ export async function verifyFix({ testBaseline = [], worktree, config, env, run 
   }
 
   // A fix passes if it adds no failing test beyond the failures of the clean base.
-  const tests = await runTests({ config, worktree, env, run });
+  const tests = await runTests({ config, worktree, env, run, cleanup });
   const added = tests.ok ? [] : (tests.failing ?? ['unnamed failure']);
   const beyond = tests.failing === null ? added : newFailures(added, testBaseline);
   result.tests = tests.ok || beyond.length === 0 ? 'passed' : 'failed';

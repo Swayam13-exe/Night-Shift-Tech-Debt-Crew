@@ -1,7 +1,7 @@
 // Git work on the target repository. Each fix gets its own worktree and branch,
 // so the checkout the person works in is never touched.
 
-import { rmSync } from 'node:fs';
+import { removeDir } from './fsutil.js';
 import { run } from './proc.js';
 import { toolPath } from './tools.js';
 
@@ -28,8 +28,17 @@ export function authEnv(token, env = process.env) {
 
 export async function removeWorktree(repoDir, dir) {
   await run(toolPath('git'), ['worktree', 'remove', '--force', dir], { cwd: repoDir });
-  rmSync(dir, { recursive: true, force: true });
+  await removeDir(dir);
   await git(repoDir, ['worktree', 'prune']);
+}
+
+/**
+ * Puts a worktree back to its committed state: untracked and ignored debris, such
+ * as the test/unit/tmp-* folders of a killed test run, goes. node_modules stays.
+ */
+export async function restoreWorktree(dir) {
+  await git(dir, ['reset', '--hard', '--quiet']);
+  await git(dir, ['clean', '-ffdx', '--quiet', '-e', 'node_modules']);
 }
 
 /** Starts over from `baseRef`, discarding what an interrupted attempt left. */

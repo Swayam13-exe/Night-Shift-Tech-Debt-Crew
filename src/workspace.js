@@ -2,10 +2,12 @@
 // throwaway worktree outside both checkouts.
 
 import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { commitFix } from './change.js';
-import { authEnv, changedFiles, git, prepareWorktree, removeWorktree } from './git.js';
+import { removeDir } from './fsutil.js';
+import { authEnv, changedFiles, git, prepareWorktree, removeWorktree, restoreWorktree } from './git.js';
 import { run } from './proc.js';
 import { publishFix } from './publish.js';
 import { reviewPullRequest } from './review.js';
@@ -13,7 +15,7 @@ import { clip, fixPrompt, runTirion, workerEnv } from './tirion.js';
 import { toolPath } from './tools.js';
 import { runTests, verifyFix } from './verify.js';
 
-export function createWorkspace({ config, sonar, github, treesDir, env = process.env, worker = runTirion, verifier = verifyFix, publisher = publishFix, reviewer = reviewPullRequest, fetchBase }) {
+export function createWorkspace({ config, sonar, github, treesDir, env = process.env, worker = runTirion, verifier = verifyFix, publisher = publishFix, reviewer = reviewPullRequest, fetchBase, warn = () => {} }) {
   const repoDir = resolve(config.targetRepoDir);
   const baseRef = `origin/${config.targetBaseBranch}`;
   // Setup, tests and git in a worktree never see the crew's secrets.
@@ -32,8 +34,8 @@ export function createWorkspace({ config, sonar, github, treesDir, env = process
   async function reopen(branch) {
     const dir = treeOf(branch);
     if (existsSync(join(dir, '.git'))) {
-      await git(dir, ['reset', '--hard', '--quiet']);
-      await git(dir, ['clean', '-fd', '--quiet']);
+      // A killed test run leaves debris (test/unit/tmp-*) that would fail the next run.
+      await restoreWorktree(dir);
     } else {
       await git(repoDir, ['worktree', 'prune']);
       await git(repoDir, ['worktree', 'add', '--force', dir, branch]);
@@ -43,6 +45,15 @@ export function createWorkspace({ config, sonar, github, treesDir, env = process
   }
 
   return {
+    /**
+     * Removes every work folder an earlier run left, the baseline included. Fixes live on
+     * their branches, so a worktree is built again when it is needed.
+     */
+    async prepare() {
+      await removeDir(treesDir);
+      await git(repoDir, ['worktree', 'prune']);
+    },
+
     async sync() {
       if (fetchBase) await fetchBase();
       else await git(repoDir, ['fetch', '--quiet', 'origin', config.targetBaseBranch], { env: authEnv(config.githubToken, clean) });
@@ -79,22 +90,23 @@ export function createWorkspace({ config, sonar, github, treesDir, env = process
 
     async verify({ branch, testBaseline }) {
       const worktree = await reopen(branch);
-      return verifier({ testBaseline, worktree, config, env: clean });
+      return verifier({ testBaseline, worktree, config, env: clean, cleanup: () => restoreWorktree(worktree) });
     },
 
     /** Runs the tests once on the clean base branch and returns the failing ones. */
     async testBaseline() {
-      const dir = join(treesDir, 'baseline');
-      await removeWorktree(repoDir, dir);
+      // A new folder per attempt: a folder a killed run still holds can never block this one.
+      const dir = join(treesDir, `baseline-${Date.now().toString(36)}-${randomBytes(3).toString('hex')}`);
       await git(repoDir, ['worktree', 'add', '--force', '--detach', dir, baseRef]);
       try {
         await setup(dir);
-        const tests = await runTests({ config, worktree: dir, env: clean });
+        const tests = await runTests({ config, worktree: dir, env: clean, cleanup: () => restoreWorktree(dir) });
         if (tests.timedOut) throw new Error('the baseline test run timed out');
         if (!tests.ok && tests.failing === null) throw new Error('the baseline tests failed without naming a failing test');
         return { failing: tests.failing };
       } finally {
-        await removeWorktree(repoDir, dir);
+        // The next start removes it too, so a folder that will not go must not hide the test result.
+        await removeWorktree(repoDir, dir).catch((error) => warn(error.message));
       }
     },
 

@@ -3,6 +3,7 @@
 
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { isAlive } from './children.js';
 
 const STATE_FILE = 'state.json';
 const LOCK_FILE = 'crew.pid.lock';
@@ -68,15 +69,6 @@ export function openRun(runsDir, { now = () => new Date() } = {}) {
   const run = wrap(dir, { runId, startedAt, status: 'running', steps: {} }, false);
   run.save();
   return run;
-}
-
-function isAlive(pid) {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return error.code === 'EPERM';
-  }
 }
 
 /** Stops two crews working at once. A lock left by a dead process is taken over. */
