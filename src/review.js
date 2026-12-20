@@ -55,7 +55,7 @@ export function coverageSummary(path, coverage) {
 /** A report phrase for the local run. Always starts with "local:", so it is never read as a SonarQube figure. */
 export function localSummary(path, local) {
   if (!local || local.measured !== true) return 'local: not measured';
-  return `local: the new test file alone covers ${percent(local.percent)}% of ${path} (${local.covered} of ${local.total} lines)`;
+  return `local: the new test file alone covers ${percent(local.percent)}% of ${path} (${local.covered} of ${local.total} lines, node's line count, not SonarQube's)`;
 }
 
 /** The evidence line for a file's coverage. A number SonarQube did not give is never replaced by another. */

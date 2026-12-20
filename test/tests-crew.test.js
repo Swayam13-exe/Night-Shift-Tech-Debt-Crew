@@ -130,7 +130,7 @@ test('the local coverage figure is kept in the step and the report, after a kill
   assert.equal(result.status, 'finished');
   assert.deepEqual(run.state.steps['tdone:' + testBranchFor('lib/big.js').slice(11)].local, local);
   const report = read(result.reportFile);
-  assert.match(report, /coverage of lib\/big\.js: 41\.0% on main, not measured on this PR; local: the new test file alone covers 62\.5% of lib\/big\.js \(5 of 8 lines\)/);
+  assert.match(report, /coverage of lib\/big\.js: 41\.0% on main, not measured on this PR; local: the new test file alone covers 62\.5% of lib\/big\.js \(5 of 8 lines, node's line count, not SonarQube's\)/);
   assert.doesNotMatch(report, /SonarQube[^\n]*local:/);
   const none = renderReport(collectFacts({ runId: 'r', steps: { 'tdone:o': { key: 'o', kind: 'tests', path: 'lib/o.js', status: 'pull_request', url: 'u', tests: 'passed', gate: 'OK', coverage: { main: 1, pr: null }, local: { measured: false } } } }, { stopReason: 's', geminiRequests: 0 }));
   assert.match(none, /local: not measured/);

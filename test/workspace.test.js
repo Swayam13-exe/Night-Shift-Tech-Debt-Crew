@@ -72,6 +72,34 @@ test('reads the base branch, fixes in a worktree and reopens it to verify', asyn
   assert.ok(seen.publisher.env.GIT_CONFIG_VALUE_0);
 });
 
+test('a lint error in the new test files rejects the tests before anything is pushed; a clean or missing lint does not', async () => {
+  const passed = { passed: true, tests: 'passed', gate: 'not run', summary: 's', testFiles: ['test/a.test.js'] };
+  const linted = [];
+  const bad = await setup({
+    testVerifier: async () => passed,
+    linter: async (options) => { linted.push(options); return 'lint failed: no-undef at test/a.test.js:3'; }
+  });
+  await bad.workspace.sync();
+  await bad.workspace.fix({ issue, branch });
+  const verdict = await bad.workspace.verifyTests({ path: 'src/a.js', branch });
+  assert.deepEqual([verdict.passed, verdict.rejected, verdict.reason], [false, true, 'lint failed: no-undef at test/a.test.js:3']);
+  assert.deepEqual(linted[0].files, ['test/a.test.js']);
+  assert.equal(linted[0].env.GITHUB_TOKEN, undefined);
+
+  for (const linter of [async () => undefined, async () => { throw new Error('eslint missing'); }]) {
+    const fine = await setup({ testVerifier: async () => passed, linter });
+    await fine.workspace.sync();
+    await fine.workspace.fix({ issue, branch });
+    assert.equal((await fine.workspace.verifyTests({ path: 'src/a.js', branch })).passed, true);
+  }
+  let asked = 0;
+  const failed = await setup({ testVerifier: async () => ({ passed: false, reason: 'x' }), linter: async () => { asked += 1; } });
+  await failed.workspace.sync();
+  await failed.workspace.fix({ issue, branch });
+  assert.equal((await failed.workspace.verifyTests({ path: 'src/a.js', branch })).passed, false);
+  assert.equal(asked, 0, 'lint is not run when the tests already failed');
+});
+
 test('reports a failed worker or setup instead of committing', async () => {
   const failed = await setup({ worker: async () => ({ ok: false, exitCode: 1, classification: null, diagnostics: 'needs approval' }) });
   assert.match((await failed.workspace.fix({ issue, branch })).reason, /Tirion exited 1 \(no result\): needs approval/);

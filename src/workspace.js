@@ -14,9 +14,9 @@ import { publishFix } from './publish.js';
 import { reviewPullRequest } from './review.js';
 import { clip, fixPrompt, runTirion, testPrompt, workerEnv } from './tirion.js';
 import { toolPath } from './tools.js';
-import { localCoverage as localCoverageRun, runTests, verifyFix, verifyTests } from './verify.js';
+import { lintTests, localCoverage as localCoverageRun, runTests, verifyFix, verifyTests } from './verify.js';
 
-export function createWorkspace({ config, sonar, github, treesDir, env = process.env, worker = runTirion, verifier = verifyFix, testVerifier = verifyTests, publisher = publishFix, reviewer = reviewPullRequest, fetchBase, warn = () => {} }) {
+export function createWorkspace({ config, sonar, github, treesDir, env = process.env, worker = runTirion, verifier = verifyFix, testVerifier = verifyTests, linter = lintTests, publisher = publishFix, reviewer = reviewPullRequest, fetchBase, warn = () => {} }) {
   const repoDir = resolve(config.targetRepoDir);
   const baseRef = `origin/${config.targetBaseBranch}`;
   // Setup, tests and git in a worktree never see the crew's secrets.
@@ -108,7 +108,11 @@ export function createWorkspace({ config, sonar, github, treesDir, env = process
 
     async verifyTests({ path, branch, testBaseline }) {
       const worktree = await reopen(branch);
-      return testVerifier({ path, testBaseline, worktree, config, env: clean, cleanup: () => restoreWorktree(worktree) });
+      const verification = await testVerifier({ path, testBaseline, worktree, config, env: clean, cleanup: () => restoreWorktree(worktree) });
+      if (!verification.passed || !verification.testFiles) return verification;
+      // The target's own ESLint on the changed test files only, before anything is pushed.
+      const problem = await linter({ worktree, files: verification.testFiles, env: clean, config }).catch(() => undefined);
+      return problem ? { ...verification, passed: false, rejected: true, reason: problem } : verification;
     },
 
     /** Same push, draft pull request and review as a fix; only the title, body and evidence differ. */

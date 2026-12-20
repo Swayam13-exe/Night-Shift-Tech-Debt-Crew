@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { REPORTER, branchFor, parseVeto } from '../src/crew.js';
+import { claimsDecision } from '../src/report.js';
 import { fakeCrew, issue } from './fake-crew.js';
 
 const tempDir = () => mkdtempSync(join(tmpdir(), 'crew-'));
@@ -222,6 +223,22 @@ test('writes the report without a summary when that call fails', async () => {
   assert.equal(result.status, 'finished');
   assert.doesNotMatch(read(result.reportFile), /## Summary/);
   assert.match(read(journal.logFile), /without a summary/);
+});
+
+test('a summary that claims something was merged, approved or reviewed is replaced by a fixed one from the log counts', async () => {
+  const approve = () => ({ content: '{"veto":[]}' });
+  for (const claim of ['Both fixes were merged.', 'The owner APPROVED the changes.', 'All of it was Reviewed.']) {
+    const { result, journal } = await fakeCrew(tempDir(), { turns: [approve, () => ({ content: claim })] });
+    const report = read(result.reportFile);
+    assert.doesNotMatch(report, new RegExp(claim.replace('.', '\\.')));
+    assert.match(report, /## Summary[^\n]*\n\nThe run ended because no eligible issues are left\. It made 3 verified fixes/);
+    assert.match(read(journal.logFile), /summary_rejected/);
+  }
+  const ok = await fakeCrew(tempDir(), { turns: [approve, () => ({ content: 'Three draft pull requests are waiting.' })] });
+  assert.match(read(ok.result.reportFile), /Three draft pull requests are waiting\./);
+  assert.equal(claimsDecision('unreviewed and emerged'), false);
+  assert.equal(claimsDecision(undefined), false);
+  assert.equal(claimsDecision('Nothing was merged'), true);
 });
 
 test('handles a long hostile planner reply quickly', () => {

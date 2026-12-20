@@ -8,7 +8,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { agent, agentStep, createOmega, defineWorkflow, inputStep, outputStep, tool, toolStep } from '@future-agi/omega-core';
 import { rankCoverage, rankIssues } from './rank.js';
-import { collectFacts, renderReport } from './report.js';
+import { claimsDecision, collectFacts, renderReport, templateSummary } from './report.js';
 import { selectSafe, selectTestTargets, testBranchFor } from './select.js';
 
 const BATCH = 40;
@@ -418,7 +418,13 @@ export async function runCrew({ config, run, journal, provider, gate, sonar, git
     save(); // the report exists even if the summary call never returns
     if (!gate.exhausted) {
       try {
-        save(await ask('report', 'reporter', REPORTER, renderReport(facts)));
+        const summary = await ask('report', 'reporter', REPORTER, renderReport(facts));
+        if (claimsDecision(summary)) {
+          journal.record('reporter', 'summary_rejected', 'Gemini summary rejected: it claims something was merged, approved or reviewed; the fixed summary is used');
+          save(templateSummary(facts));
+        } else {
+          save(summary);
+        }
       } catch (error) {
         journal.record('reporter', 'no_summary', `Report written without a summary: ${error.message}`);
       }

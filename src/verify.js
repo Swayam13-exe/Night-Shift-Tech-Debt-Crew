@@ -364,6 +364,34 @@ export function readLcov(text, sourcePath) {
   return undefined;
 }
 
+/**
+ * Runs the target's own ESLint (already installed, nothing is fetched) on only the given test files.
+ * Returns "lint failed: <rule> at <file>:<line>" for the first error, or undefined when it is clean or
+ * cannot run (no eslint, no config, a timeout, unreadable output): only a real lint error stops a push.
+ */
+export async function lintTests({ worktree, files, env, config, run = runProcess }) {
+  const list = (files ?? []).filter((file) => SAFE_PATH.test(file));
+  if (list.length === 0) return undefined;
+  const timeoutMs = Math.min(config.fixTimeoutSeconds * 1000, 120_000);
+  const result = await run(`npx --no-install eslint --format json -- ${list.join(' ')}`, [], { cwd: worktree, env: { ...env, ...config.targetTestEnv }, shell: true, timeoutMs });
+  if (result.timedOut || result.ok) return undefined;
+  let report;
+  try {
+    report = JSON.parse(result.stdout);
+  } catch {
+    return undefined;
+  }
+  if (!Array.isArray(report)) return undefined;
+  for (const file of report) {
+    const message = (file?.messages ?? []).find((item) => item?.severity === 2);
+    if (!message) continue;
+    const name = slashes(file.filePath ?? '');
+    const shown = list.find((path) => name.endsWith(`/${path}`) || name === path) ?? name.split('/').at(-1);
+    return `lint failed: ${message.ruleId ?? 'parse error'} at ${shown}:${message.line ?? 0}`;
+  }
+  return undefined;
+}
+
 const LOCAL_LIMIT_MS = 120_000;
 
 /**

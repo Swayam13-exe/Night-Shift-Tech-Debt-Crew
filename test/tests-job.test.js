@@ -9,7 +9,7 @@ import { createGitHubClient, publishFix } from '../src/publish.js';
 import { reviewPullRequest } from '../src/review.js';
 import { selectTestTargets, testBranchFor } from '../src/select.js';
 import { testPrompt } from '../src/tirion.js';
-import { checkTestChange, firstErrorLine, importSpecifiers, importsNetworkModule, loadsSource, localCoverage, looksLikeSecretAssignment, parseDiff, parseRaw, readLcov, verifyTests as verifyChange } from '../src/verify.js';
+import { checkTestChange, firstErrorLine, importSpecifiers, importsNetworkModule, lintTests, loadsSource, localCoverage, looksLikeSecretAssignment, parseDiff, parseRaw, readLcov, verifyTests as verifyChange } from '../src/verify.js';
 
 const verifyTests = (options) => verifyChange({ path: 'lib/a.js', ...options });
 
@@ -365,6 +365,23 @@ test('publishes a tests change with its own title and body', async () => {
   assert.match(created[0].body, /Tests for `lib\/a\.js`/);
 });
 
+test('lintTests names the first rule and line, runs eslint without installing, and ignores what cannot run', async () => {
+  const eslint = (messages, ok = false) => async (command) => ({ ok, timedOut: false, stderr: '', stdout: JSON.stringify([{ filePath: 'C:\\w\\test\\a.test.js', messages }]), command });
+  const base = { worktree: '.', files: ['test/a.test.js', 'test/b.test.js'], env: { PATH: 'p' }, config: localConfig };
+  const seen = [];
+  const record = (inner) => async (command, args, options) => { seen.push([command, options.cwd]); return inner(command, args, options); };
+  const failing = await lintTests({ ...base, run: record(eslint([{ severity: 1, ruleId: 'warn-only', line: 1 }, { severity: 2, ruleId: 'no-undef', line: 7 }, { severity: 2, ruleId: 'second', line: 9 }])) });
+  assert.equal(failing, 'lint failed: no-undef at test/a.test.js:7');
+  assert.equal(seen[0][0], 'npx --no-install eslint --format json -- test/a.test.js test/b.test.js');
+  assert.equal(await lintTests({ ...base, run: eslint([{ severity: 2, ruleId: null, line: 2, fatal: true }]) }), 'lint failed: parse error at test/a.test.js:2');
+  assert.equal(await lintTests({ ...base, run: eslint([], true) }), undefined);
+  assert.equal(await lintTests({ ...base, run: eslint([{ severity: 1, ruleId: 'w', line: 1 }]) }), undefined);
+  assert.equal(await lintTests({ ...base, run: async () => ({ ok: false, timedOut: false, stdout: '', stderr: 'Cannot find module eslint' }) }), undefined);
+  assert.equal(await lintTests({ ...base, run: async () => ({ ok: false, timedOut: true, stdout: '', stderr: '' }) }), undefined);
+  assert.equal(await lintTests({ ...base, run: async () => ({ ok: false, timedOut: false, stdout: 'not json', stderr: '' }) }), undefined);
+  assert.equal(await lintTests({ ...base, files: ['x y;rm.js'], run: async () => assert.fail('must not run') }), undefined);
+});
+
 // ---- local coverage (informational) ----------------------------------------
 
 const LCOV = 'TN:\nSF:/tmp/x/lib/other.js\nLF:10\nLH:10\nend_of_record\nSF:C:\\w\\lib\\x.js\nDA:1,1\nLF:8\nLH:6\nend_of_record\n';
@@ -416,7 +433,7 @@ test('the evidence shows the local figure only when SonarQube has none, labelled
   const result = await reviewPullRequest({ ...asked.options, localCoverage: async () => ({ measured: true, percent: 75, covered: 6, total: 8 }) });
   assert.equal(result.status, 'pull_request');
   assert.deepEqual(result.local, { measured: true, percent: 75, covered: 6, total: 8 });
-  assert.match(asked.comments[0], /local: the new test file alone covers 75\.0% of lib\/x\.js \(6 of 8 lines\)/);
+  assert.match(asked.comments[0], /local: the new test file alone covers 75\.0% of lib\/x\.js \(6 of 8 lines, node's line count, not SonarQube's\)/);
   assert.match(asked.comments[0], /Coverage: not measured \(SonarQube has no coverage/);
 
   const sonarHas = review({ pr: [{ coverage: 50 }] });

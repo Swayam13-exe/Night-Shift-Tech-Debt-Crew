@@ -68,6 +68,21 @@ export function collectFacts(state, { stopReason, geminiRequests, fixes = 0, att
   };
 }
 
+const FORBIDDEN_CLAIM = /\b(?:merged|approved|reviewed)\b/i;
+
+/** True when a written summary says anything was merged, approved or reviewed: the crew never does any of that. */
+export function claimsDecision(summary) {
+  return FORBIDDEN_CLAIM.test(String(summary ?? ''));
+}
+
+/** A fixed summary built only from the log counts, used when Gemini's summary is not allowed. */
+export function templateSummary(facts) {
+  return `The run ended because ${facts.stopReason}. It made ${facts.fixes} verified fixes and ${facts.testPrs} verified test pull requests in ${facts.attempts} attempts. `
+    + `${facts.failed.length + facts.testsNotAdded.filter((item) => item.status === 'failed').length} attempts failed and `
+    + `${facts.unverified.length + facts.testsNotAdded.filter((item) => item.status === 'unverified').length} could not be verified. `
+    + `${facts.skipped.length} items were skipped and ${facts.waiting.length} were not attempted. The crew only opens draft pull requests for people to look at; the lists below come from the log.`;
+}
+
 function section(title, lines) {
   return [`## ${title}`, '', ...(lines.length > 0 ? lines : ['Nothing.']), ''];
 }
