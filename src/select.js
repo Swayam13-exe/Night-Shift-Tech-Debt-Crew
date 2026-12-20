@@ -59,13 +59,14 @@ export const testBranchFor = (path) => `crew/tests-${createHash('sha1').update(p
  * skipped, each skip with its first failing reason. `held(path)` returns a reason when
  * another job holds the file. Whether a crew test pull request exists is asked by the crew.
  */
-export function selectTestTargets(ranked, { files, testDir, minLines, held = () => undefined }) {
+export function selectTestTargets(ranked, { files, testDir, minLines, maxLines = 0, held = () => undefined }) {
   const inRepository = new Set(files);
   const selected = [];
   const skipped = [];
   for (const file of ranked) {
     const reason = [
       () => file.uncoveredLines < minLines && `only ${file.uncoveredLines} uncovered lines (needs ${minLines})`,
+      () => maxLines > 0 && file.uncoveredLines > maxLines && `too many uncovered lines (${file.uncoveredLines}, cap ${maxLines})`,
       () => !inRepository.has(file.path) && 'file is not in the repository',
       () => !CODE_FILE.test(file.path) && 'not a source code file',
       () => (TEST_PATH.test(file.path) || file.path.startsWith(`${testDir}/`)) && 'test file',

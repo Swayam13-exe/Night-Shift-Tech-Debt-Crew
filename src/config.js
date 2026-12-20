@@ -13,6 +13,8 @@ const NUMBERS = {
   MAX_TEST_PRS: { key: 'maxTestPrs', fallback: 3, min: 0 },
   // A file needs at least this many uncovered lines before the tests job takes it.
   MIN_UNCOVERED_LINES: { key: 'minUncoveredLines', fallback: 10, min: 1 },
+  // A file with more uncovered lines than this is skipped by the tests job; 0 means no cap.
+  TEST_MAX_UNCOVERED_LINES: { key: 'testMaxUncoveredLines', fallback: 300, min: 0 },
   MAX_CYCLES: { key: 'maxCycles', fallback: 0, min: 0 },
   MAX_RUN_HOURS: { key: 'maxRunHours', fallback: 8, min: 1 },
   // The free tier allows 15 requests a minute, so the crew stays below it.
@@ -117,6 +119,9 @@ export function loadConfig(env = process.env) {
   }
   for (const [name, rule] of Object.entries(NUMBERS)) {
     config[rule.key] = readNumber(env, name, rule);
+  }
+  if (config.testMaxUncoveredLines !== 0 && config.minUncoveredLines > config.testMaxUncoveredLines) {
+    throw new Error('MIN_UNCOVERED_LINES must not be above TEST_MAX_UNCOVERED_LINES (use 0 for no cap)');
   }
   config.jobs = parseJobs(config.jobs);
   config.targetTestDir = parseTestDir(config.targetTestDir);

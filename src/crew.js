@@ -245,7 +245,7 @@ export async function runCrew({ config, run, journal, provider, gate, sonar, git
         }
         const { files } = workspace.snapshot();
         const { selected, skipped } = selectTestTargets(big, {
-          files, testDir: config.targetTestDir, minLines: config.minUncoveredLines, held: (path) => heldReason(path, openFiles)
+          files, testDir: config.targetTestDir, minLines: config.minUncoveredLines, maxLines: config.testMaxUncoveredLines ?? 0, held: (path) => heldReason(path, openFiles)
         });
         const fresh = selected.filter((file) => !had(`tdone:${testKey(file.path)}`));
         return { selected: fresh.slice(0, BATCH), skipped, fewLines, openRead: true };
@@ -273,8 +273,9 @@ export async function runCrew({ config, run, journal, provider, gate, sonar, git
     if (!written.committed) return { status: 'failed', reason: written.reason, tests: 'not run', gate: 'not run', branch };
     const verification = await workspace.verifyTests({ path: file.path, branch, testBaseline: state.steps['baseline:tests']?.failing });
     const { tests, gate: qualityGate, reason } = verification;
+    const detail = verification.detail === undefined ? {} : { detail: verification.detail };
     if (verification.rejected) return { status: 'failed', reason, tests, gate: qualityGate, branch };
-    if (!verification.passed) return { status: tests === 'failed' ? 'failed' : 'unverified', reason, tests, gate: qualityGate, branch };
+    if (!verification.passed) return { status: tests === 'failed' ? 'failed' : 'unverified', reason, tests, gate: qualityGate, branch, ...detail };
     let outcome;
     try {
       outcome = await workspace.publishTests({ path: file.path, verification, branch });
@@ -302,7 +303,10 @@ export async function runCrew({ config, run, journal, provider, gate, sonar, git
     const verifier = define('test_verifier', async () => {
       const outcome = await run.step(`tdone:${key}`, async () => {
         const verdict = await judgeTests(file, key, branch).catch((error) => ({ ...broken(error), status: 'unverified', branch }));
-        return { key, kind: 'tests', path: file.path, ...verdict, reason: verdict.reason && scrub(verdict.reason) };
+        const { detail, ...rest } = verdict;
+        // The first error line is masked like everything else, then cut to 300 characters.
+        const kept = typeof detail === 'string' && detail !== '' ? { detail: scrub(detail).slice(0, 300) } : {};
+        return { key, kind: 'tests', path: file.path, ...rest, reason: verdict.reason && scrub(verdict.reason), ...kept };
       });
       journal.record('test_verifier', outcome.status, `Test job: ${file.path}: tests ${outcome.tests}, gate ${outcome.gate}. ${outcome.url ?? outcome.reason ?? ''}`, outcome);
       return { status: outcome.status };

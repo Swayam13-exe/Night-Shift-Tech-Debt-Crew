@@ -14,7 +14,7 @@ import { publishFix } from './publish.js';
 import { reviewPullRequest } from './review.js';
 import { clip, fixPrompt, runTirion, testPrompt, workerEnv } from './tirion.js';
 import { toolPath } from './tools.js';
-import { runTests, verifyFix, verifyTests } from './verify.js';
+import { localCoverage as localCoverageRun, runTests, verifyFix, verifyTests } from './verify.js';
 
 export function createWorkspace({ config, sonar, github, treesDir, env = process.env, worker = runTirion, verifier = verifyFix, testVerifier = verifyTests, publisher = publishFix, reviewer = reviewPullRequest, fetchBase, warn = () => {} }) {
   const repoDir = resolve(config.targetRepoDir);
@@ -119,7 +119,14 @@ export function createWorkspace({ config, sonar, github, treesDir, env = process
       });
       return reviewer({
         github, sonar, pr, verification, branch, job: { path, lines: [`- Tests added for: \`${path}\``] },
-        required: config.requiredChecks, timeoutMs: config.checksTimeoutMinutes * 60_000
+        required: config.requiredChecks, timeoutMs: config.checksTimeoutMinutes * 60_000,
+        // Read only when SonarQube has no coverage for the pull request; the review catches any failure of it.
+        localCoverage: async () => {
+          const dir = treeOf(branch);
+          const testPath = verification.testFiles?.[0];
+          if (!testPath || !existsSync(join(dir, '.git'))) return { measured: false };
+          return localCoverageRun({ worktree: dir, config, testPath, sourcePath: path, env: clean, cleanup: () => restoreWorktree(dir) });
+        }
       });
     },
 

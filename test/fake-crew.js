@@ -24,7 +24,7 @@ export const coverageFile = (path, uncovered) => ({
   measures: [{ metric: 'uncovered_lines', value: String(uncovered) }, { metric: 'lines_to_cover', value: '100' }, { metric: 'coverage', value: '40' }]
 });
 
-export async function fakeCrew(runsDir, { issues = ISSUES, config = {}, workspace = {}, github = {}, sonar = {}, coverage = [], turns, gate } = {}) {
+export async function fakeCrew(runsDir, { issues = ISSUES, config = {}, workspace = {}, github = {}, sonar = {}, coverage = [], turns, gate, scrub } = {}) {
   const run = openRun(runsDir);
   const journal = createJournal(run.dir);
   const calls = join(runsDir, 'calls.txt');
@@ -35,6 +35,7 @@ export async function fakeCrew(runsDir, { issues = ISSUES, config = {}, workspac
     },
     run,
     journal,
+    ...(scrub ? { scrub } : {}),
     provider: scriptedModel({ id: 'scripted', turns: turns ?? Array(20).fill(reply) }),
     gate: gate ?? { exhausted: false, usage: () => ({ count: 2 }) },
     sonar: { openIssues: async () => issues, coverageFiles: async () => coverage, ...sonar },

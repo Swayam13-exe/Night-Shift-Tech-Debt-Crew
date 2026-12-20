@@ -36,6 +36,18 @@ test('job settings have defaults and are validated', () => {
   assert.throws(() => loadConfig({ ...base, MIN_UNCOVERED_LINES: '0' }), /MIN_UNCOVERED_LINES/);
 });
 
+test('TEST_MAX_UNCOVERED_LINES defaults to 300, 0 means no cap, and it is validated', () => {
+  assert.equal(loadConfig(base).testMaxUncoveredLines, 300);
+  assert.equal(loadConfig({ ...base, TEST_MAX_UNCOVERED_LINES: '0' }).testMaxUncoveredLines, 0);
+  assert.equal(loadConfig({ ...base, TEST_MAX_UNCOVERED_LINES: '50' }).testMaxUncoveredLines, 50);
+  for (const bad of ['-1', 'abc', '1.5']) {
+    assert.throws(() => loadConfig({ ...base, TEST_MAX_UNCOVERED_LINES: bad }), /TEST_MAX_UNCOVERED_LINES/, bad);
+  }
+  // A minimum above a non-zero cap can never select a file; with no cap it is fine.
+  assert.throws(() => loadConfig({ ...base, MIN_UNCOVERED_LINES: '20', TEST_MAX_UNCOVERED_LINES: '10' }), /MIN_UNCOVERED_LINES must not be above TEST_MAX_UNCOVERED_LINES/);
+  assert.equal(loadConfig({ ...base, MIN_UNCOVERED_LINES: '500', TEST_MAX_UNCOVERED_LINES: '0' }).minUncoveredLines, 500);
+});
+
 test('TARGET_TEST_DIR must be a relative folder without ..', () => {
   assert.equal(loadConfig({ ...base, TARGET_TEST_DIR: './test\\unit/' }).targetTestDir, 'test/unit');
   for (const bad of ['..', '../test', 'test/../../x', '/etc', 'C:/tests', 'C:tests', '.', '/', 'a:b']) {

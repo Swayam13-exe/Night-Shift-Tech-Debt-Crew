@@ -2,12 +2,26 @@
 // result with passed: true may be pushed as a draft pull request. The quality gate
 // is read later, per pull request (src/review.js), so it is 'not run' here.
 
-import { readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, posix } from 'node:path';
 import { changedFiles, git } from './git.js';
 import { run as runProcess } from './proc.js';
 import { CODE_FILE } from './select.js';
 import { looksLikeTmpRace, newFailures, parseFailures } from './testresults.js';
+
+const ANSI = /\u001B\[[0-9;]*[A-Za-z]/g;
+const ERROR_LINE = /\b(?:not ok|error|failed|failure|assert\w*|expected|cannot|unexpected)\b|✖/i;
+
+/**
+ * The first failing line or error message of a run's output, at most 300 characters, or
+ * undefined when there is no output. Not masked here: the crew scrubs it before it is saved.
+ */
+export function firstErrorLine(output) {
+  const lines = String(output ?? '').replaceAll(ANSI, '').split('\n').map((line) => line.trim()).filter(Boolean);
+  const line = lines.find((item) => ERROR_LINE.test(item)) ?? lines[0];
+  return line === undefined ? undefined : line.slice(0, 300);
+}
 
 /**
  * Runs the target's tests. A run that fails only because of the known tmp-N race is
@@ -24,7 +38,10 @@ export async function runTests({ config, worktree, env, run = runProcess, cleanu
     output = `${result.stdout}\n${result.stderr}`;
   }
   const failing = parseFailures(output);
-  return { ok: result.ok, timedOut: result.timedOut, failing: result.ok ? [] : (failing.length > 0 ? failing : null) };
+  return {
+    ok: result.ok, timedOut: result.timedOut, failing: result.ok ? [] : (failing.length > 0 ? failing : null),
+    ...(result.ok ? {} : { detail: firstErrorLine(output) })
+  };
 }
 
 export const SWAP_REASON = 'isNaN/isFinite swap changes behavior for non-numbers';
@@ -58,8 +75,9 @@ async function judgeSuite({ testBaseline, worktree, config, env, run, cleanup, b
   const added = tests.ok ? [] : (tests.failing ?? ['unnamed failure']);
   const beyond = tests.failing === null ? added : newFailures(added, testBaseline);
   result.tests = tests.ok || beyond.length === 0 ? 'passed' : 'failed';
-  if (tests.timedOut) return { ...result, reason: 'the tests timed out' };
-  if (result.tests === 'failed') return { ...result, reason: `the tests failed${tests.failing === null ? '' : `, beyond the baseline: ${beyond.slice(0, 3).join('; ')}`}` };
+  const detail = tests.detail === undefined ? {} : { detail: tests.detail };
+  if (tests.timedOut) return { ...result, reason: 'the tests timed out', ...detail };
+  if (result.tests === 'failed') return { ...result, reason: `the tests failed${tests.failing === null ? '' : `, beyond the baseline: ${beyond.slice(0, 3).join('; ')}`}`, ...detail };
 
   const touched = (await changedFiles(worktree)).filter((file) => file.status !== '??' && !before.includes(file.path));
   if (touched.length > 0) return { ...result, reason: `the tests modified tracked files: ${touched.map((file) => file.path).join(', ')}` };
@@ -315,11 +333,66 @@ export async function verifyTests({ testBaseline = [], worktree, config, env, ru
   for (const path of changed) {
     for (const attempt of [1, 2]) {
       const alone = await run(`${config.targetTestFileCommand} ${path}`, [], options);
-      if (alone.timedOut) return { ...result, reason: `${path} timed out when run alone (run ${attempt} of 2)` };
-      if (!alone.ok) return { ...result, tests: 'failed', reason: `${path} failed when run alone (run ${attempt} of 2)` };
+      const detail = firstErrorLine(`${alone.stdout}\n${alone.stderr}`);
+      const extra = detail === undefined ? {} : { detail };
+      if (alone.timedOut) return { ...result, reason: `${path} timed out when run alone (run ${attempt} of 2)`, ...extra };
+      if (!alone.ok) return { ...result, tests: 'failed', reason: `${path} failed when run alone (run ${attempt} of 2)`, ...extra };
       await cleanup?.();
     }
   }
   const suite = await judgeSuite({ testBaseline, worktree, config, env, run, cleanup, before, result });
-  return suite.passed ? { ...suite, summary: `${suite.summary}; ${changed.join(', ')} passed alone, twice` } : suite;
+  return suite.passed ? { ...suite, summary: `${suite.summary}; ${changed.join(', ')} passed alone, twice`, testFiles: changed } : suite;
+}
+
+const slashes = (path) => String(path).replaceAll('\\', '/').replace(/^\.\//, '');
+
+/**
+ * Reads the lines of `sourcePath` from lcov text: { covered, total } or undefined. The SF path is matched
+ * to the source by normalised path suffix, so an absolute or a relative record both match.
+ */
+export function readLcov(text, sourcePath) {
+  const target = slashes(sourcePath);
+  for (const record of String(text ?? '').split('end_of_record')) {
+    const file = /^SF:(.+)$/m.exec(record)?.[1]?.trim();
+    if (file === undefined) continue;
+    const name = slashes(file);
+    if (name !== target && !name.endsWith(`/${target}`) && !target.endsWith(`/${name}`)) continue;
+    const total = Number(/^LF:(\d+)/m.exec(record)?.[1]);
+    const covered = Number(/^LH:(\d+)/m.exec(record)?.[1]);
+    if (Number.isInteger(total) && Number.isInteger(covered) && total > 0 && covered <= total) return { covered, total };
+  }
+  return undefined;
+}
+
+const LOCAL_LIMIT_MS = 120_000;
+
+/**
+ * Runs the new test file alone with node coverage restricted to the target file and returns
+ * { measured: true, percent, covered, total }, or { measured: false } on any failure. Informational:
+ * it never throws and never decides pass or fail. The lcov report goes to a temporary folder outside the worktree.
+ */
+export async function localCoverage({ worktree, config, testPath, sourcePath, env, run = runProcess, cleanup }) {
+  const unmeasured = { measured: false };
+  let folder;
+  try {
+    if (!testPath || !sourcePath || !SAFE_PATH.test(testPath) || !SAFE_PATH.test(sourcePath)) return unmeasured;
+    folder = mkdtempSync(join(tmpdir(), 'local-coverage-'));
+    const report = join(folder, 'lcov.info');
+    const command = `${config.targetTestFileCommand} --experimental-test-coverage --test-coverage-include=${slashes(sourcePath)} --test-reporter=lcov --test-reporter-destination="${report}" ${testPath}`;
+    const timeoutMs = Math.min(config.fixTimeoutSeconds * 1000, LOCAL_LIMIT_MS);
+    const result = await run(command, [], { cwd: worktree, env: { ...env, ...config.targetTestEnv }, shell: true, timeoutMs });
+    if (result.timedOut || !result.ok || !existsSync(report)) return unmeasured;
+    const lines = readLcov(readFileSync(report, 'utf8'), sourcePath);
+    if (!lines) return unmeasured;
+    return { measured: true, percent: Math.round((lines.covered / lines.total) * 1000) / 10, covered: lines.covered, total: lines.total };
+  } catch {
+    return unmeasured;
+  } finally {
+    try {
+      if (folder) rmSync(folder, { recursive: true, force: true });
+      await cleanup?.();
+    } catch {
+      // a folder that will not go must not hide the result
+    }
+  }
 }

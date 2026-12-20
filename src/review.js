@@ -52,6 +52,12 @@ export function coverageSummary(path, coverage) {
   return `coverage of ${path}: ${on(coverage.main)} on main, ${on(coverage.pr)} on this PR`;
 }
 
+/** A report phrase for the local run. Always starts with "local:", so it is never read as a SonarQube figure. */
+export function localSummary(path, local) {
+  if (!local || local.measured !== true) return 'local: not measured';
+  return `local: the new test file alone covers ${percent(local.percent)}% of ${path} (${local.covered} of ${local.total} lines)`;
+}
+
 /** The evidence line for a file's coverage. A number SonarQube did not give is never replaced by another. */
 export function coverageLine(path, { main, pr }) {
   const onMain = main === null ? 'not measured' : `${percent(main)}%`;
@@ -75,7 +81,7 @@ async function readCoverageNumbers({ sonar, path, number, wait, waitMs, pollMs, 
   return { main: await read(), pr };
 }
 
-function evidence({ issue, job, verification, checks, gate, verdict, coverage }) {
+function evidence({ issue, job, verification, checks, gate, verdict, coverage, local }) {
   const conditions = failedConditions(gate);
   const checksLine = {
     green: 'all required checks passed',
@@ -89,6 +95,7 @@ function evidence({ issue, job, verification, checks, gate, verdict, coverage })
     ...(job?.lines ?? [`- Rule: \`${issue.rule}\` (SonarQube issue \`${issue.key}\`)`, `- File: \`${issue.path}\``]),
     `- Tests against the clean-base baseline: ${verification.summary ?? verification.tests}`,
     ...(coverage ? [coverageLine(job.path, coverage)] : []),
+    ...(local ? [`- ${localSummary(job.path, local)} (measured on this machine, not by SonarQube)`] : []),
     `- Required checks: ${checksLine}`,
     `- SonarQube quality gate for this pull request: ${gateLine}`,
     `- Verdict: ${verdict}`
@@ -103,7 +110,7 @@ function evidence({ issue, job, verification, checks, gate, verdict, coverage })
  */
 export async function reviewPullRequest({
   github, sonar, pr, issue, job, verification, branch, required, timeoutMs = 600_000, pollMs = 15_000, sleep = delay, now = Date.now,
-  coverageWaitMs = 120_000
+  coverageWaitMs = 120_000, localCoverage
 }) {
   const deadline = now() + timeoutMs;
   const base = { url: pr.url, tests: verification.tests, branch };
@@ -114,8 +121,18 @@ export async function reviewPullRequest({
     const coverage = job?.path
       ? await readCoverageNumbers({ sonar, path: job.path, number: pr.number, wait: status === 'pull_request', waitMs: coverageWaitMs, pollMs, sleep, now })
       : undefined;
-    await github.comment(pr.number, evidence({ issue, job, verification, checks, gate, verdict, coverage }));
-    return { ...base, status, reason, gate: gate?.status ?? 'not run', ...(coverage ? { coverage } : {}) };
+    // Only when SonarQube gave no number for the pull request. Informational: it never changes the status.
+    let local;
+    if (coverage && coverage.pr === null && localCoverage) {
+      try {
+        local = await localCoverage();
+      } catch {
+        local = { measured: false };
+      }
+      if (!local || typeof local !== 'object') local = { measured: false };
+    }
+    await github.comment(pr.number, evidence({ issue, job, verification, checks, gate, verdict, coverage, local }));
+    return { ...base, status, reason, gate: gate?.status ?? 'not run', ...(coverage ? { coverage } : {}), ...(local ? { local } : {}) };
   };
 
   /** Closes the pull request, which already carries the comment saying why. */

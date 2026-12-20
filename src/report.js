@@ -1,9 +1,28 @@
 // The morning report, built only from what the run recorded.
 
-import { coverageSummary } from './review.js';
+import { coverageSummary, localSummary } from './review.js';
 
 function steps(state, prefix) {
   return Object.entries(state.steps).filter(([key]) => key.startsWith(prefix)).map(([, value]) => value);
+}
+
+/** The count of files below the minimum from the latest scout cycle: the scout sees all files each cycle, so cycles never add up. */
+function latestFewLines(state) {
+  const scouts = Object.entries(state.steps).filter(([key]) => key.startsWith('tests-scout:'))
+    .map(([key, value]) => ({ cycle: Number(key.slice('tests-scout:'.length)), value }))
+    .sort((a, b) => (Number.isFinite(a.cycle) ? a.cycle : 0) - (Number.isFinite(b.cycle) ? b.cycle : 0));
+  return scouts.at(-1)?.value.fewLines ?? 0;
+}
+
+/** One entry per file and reason: a skip recorded again in a later cycle is the same skip. Counts in the reason ("400, cap 50") do not make it a new one. */
+function distinctSkips(items) {
+  const seen = new Set();
+  return items.filter((item) => {
+    const id = `${item.path ?? item.key}|${String(item.reason).replace(/\(\d+, cap /, '(cap ')}`;
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
 }
 
 /**
@@ -17,7 +36,7 @@ export function collectFacts(state, { stopReason, geminiRequests, fixes = 0, att
   const tdone = steps(state, 'tdone:');
   const testsOf = (...statuses) => tdone.filter((item) => statuses.includes(item.status));
   const base = [
-    ...steps(state, 'plan:').flatMap((plan) => plan.skipped),
+    ...steps(state, 'plan:').flatMap((plan) => plan.skipped ?? []),
     ...steps(state, 'veto:').flatMap((veto) => veto.vetoed.map((item) => ({ ...item, reason: `vetoed by the planner: ${item.reason}` }))),
     ...of('skipped')
   ];
@@ -28,7 +47,7 @@ export function collectFacts(state, { stopReason, geminiRequests, fixes = 0, att
   const skipped = [
     ...base,
     ...unattempted.filter((item) => alreadyHavePr.has(item.key)).map((item) => ({ key: item.key, path: item.path, reason: 'already has a pull request' })),
-    ...steps(state, 'tests-scout:').flatMap((scout) => scout.skipped),
+    ...steps(state, 'tests-scout:').flatMap((scout) => scout.skipped ?? []),
     ...testsOf('skipped')
   ];
   return {
@@ -43,8 +62,8 @@ export function collectFacts(state, { stopReason, geminiRequests, fixes = 0, att
     failed: of('failed'),
     testsAdded: testsOf('pull_request'),
     testsNotAdded: testsOf('unverified', 'failed'),
-    fewLines: Math.max(0, ...steps(state, 'tests-scout:').map((scout) => scout.fewLines ?? 0)),
-    skipped: skipped.map((item) => ({ ...item, path: item.path ?? paths.get(item.key) })),
+    fewLines: latestFewLines(state),
+    skipped: distinctSkips(skipped.map((item) => ({ ...item, path: item.path ?? paths.get(item.key) }))),
     waiting: unattempted.filter((item) => !alreadyHavePr.has(item.key))
   };
 }
@@ -53,16 +72,26 @@ function section(title, lines) {
   return [`## ${title}`, '', ...(lines.length > 0 ? lines : ['Nothing.']), ''];
 }
 
-function gateLine({ opened, unverified, failed }) {
-  const all = [...opened, ...unverified, ...failed];
+function gateSentence(all, singular, plural) {
   const count = (gate) => all.filter((item) => item.gate === gate).length;
   const ran = all.length - count('not run');
-  if (ran === 0) return 'No fix reached the quality gate.';
-  return `The gate ran for ${ran} of ${all.length} attempted fixes: ${count('OK')} passed, ${ran - count('OK')} failed.`;
+  if (ran === 0) return `No ${singular} reached the quality gate.`;
+  return `The gate ran for ${ran} of ${all.length} ${plural}: ${count('OK')} passed, ${ran - count('OK')} failed.`;
+}
+
+/** One sentence per job type: fixes, and test pull requests. A type with no attempts is left out unless neither had any. */
+export function gateLines({ opened, unverified, failed, testsAdded = [], testsNotAdded = [] }) {
+  const fixes = [...opened, ...unverified, ...failed];
+  const tests = [...testsAdded, ...testsNotAdded];
+  const lines = [];
+  if (fixes.length > 0) lines.push(gateSentence(fixes, 'fix', 'attempted fixes'));
+  if (tests.length > 0) lines.push(gateSentence(tests, 'test pull request', 'test pull requests'));
+  return lines.length > 0 ? lines : ['No fix or test pull request reached the quality gate.'];
 }
 
 function skippedLines(skipped) {
-  const byReason = Map.groupBy(skipped, (item) => item.reason);
+  // Files over the cap share one line, whatever their own counts.
+  const byReason = Map.groupBy(skipped, (item) => item.reason.replace(/\(\d+, cap /, '(cap '));
   return [...byReason].map(([reason, items]) => {
     const paths = [...new Set(items.map((item) => item.path ?? item.key))];
     const more = paths.length > 3 ? ` and ${paths.length - 3} more files` : '';
@@ -87,9 +116,9 @@ export function renderReport(facts, summary) {
     ...section('Fixed, pull request ready for review', facts.opened.map((item) => `${line(item)}: ${item.url} (tests ${item.tests}, gate ${item.gate})`)),
     ...section('Unverified (tests or gate did not run; not counted as fixes)', facts.unverified.map((item) => `- unverified: ${item.rule} in ${item.path}: ${item.reason} (tests ${item.tests}, gate ${item.gate})`)),
     ...section('Failed', facts.failed.map((item) => `${line(item)}: ${item.reason} (tests ${item.tests}, gate ${item.gate}${closed(item)})`)),
-    ...section('Tests added', facts.testsAdded.map((item) => `- ${item.path}: ${item.url} (${coverageSummary(item.path, item.coverage)})`)),
-    ...section('Test attempts that did not pass', facts.testsNotAdded.map((item) => `- ${item.status}: tests for ${item.path}: ${item.reason}${item.url ? ` (${item.url})` : ''}${item.closed ? '; pull request closed' : ''}`)),
-    ...section('Quality gate', [gateLine(facts)]),
+    ...section('Tests added', facts.testsAdded.map((item) => `- ${item.path}: ${item.url} (${coverageSummary(item.path, item.coverage)}${item.local ? `; ${localSummary(item.path, item.local)}` : ''})`)),
+    ...section('Test attempts that did not pass', facts.testsNotAdded.map((item) => `- ${item.status}: tests for ${item.path}: ${item.reason}${item.detail ? `; first error: ${item.detail}` : ''}${item.local ? `; ${localSummary(item.path, item.local)}` : ''}${item.url ? ` (${item.url})` : ''}${item.closed ? '; pull request closed' : ''}`)),
+    ...section('Quality gate', gateLines(facts)),
     ...section('Needs your approval', approval),
     ...section('Skipped', [...skippedLines(facts.skipped), ...(facts.fewLines > 0 ? [`- too few uncovered lines: ${facts.fewLines} files`] : [])]),
     ...section('Approved but not attempted', facts.waiting.map(line))

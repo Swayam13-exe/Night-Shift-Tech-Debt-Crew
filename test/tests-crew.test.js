@@ -107,6 +107,79 @@ test('rejected or failing tests are failed attempts, not test pull requests', as
   assert.doesNotMatch(result.stopReason, /verified test pull requests was reached/);
 });
 
+test('TEST_MAX_UNCOVERED_LINES skips big files with a counted reason and keeps the order below the cap', async () => {
+  const { calls, result } = await fakeCrew(tempDir(), {
+    coverage: [coverageFile('lib/big.js', 90), coverageFile('lib/huge.js', 400), coverageFile('lib/mid.js', 40), coverageFile('lib/low.js', 12)],
+    config: { jobs: ['tests'], maxTestPrs: 5, testMaxUncoveredLines: 50 }
+  });
+  assert.deepEqual(lines(calls), ['tests lib/mid.js', 'tests lib/low.js']);
+  assert.match(read(result.reportFile), /- too many uncovered lines \(cap 50\): 2 \(lib\/huge\.js, lib\/big\.js\)/);
+  const none = await fakeCrew(tempDir(), { coverage: [coverageFile('lib/huge.js', 400), coverageFile('lib/mid.js', 40)], config: { jobs: ['tests'], maxTestPrs: 5, testMaxUncoveredLines: 0 } });
+  assert.deepEqual(lines(none.calls), ['tests lib/huge.js', 'tests lib/mid.js']);
+});
+
+test('the local coverage figure is kept in the step and the report, after a kill and resume of the test job', async () => {
+  const runsDir = tempDir();
+  const marker = join(runsDir, 'in-publish-local');
+  await killedCrew(runsDir, '{ publishTests: async () => { writeFileSync(MARKER, "x"); await hang(); } }', marker);
+  const local = { measured: true, percent: 62.5, covered: 5, total: 8 };
+  const { result, run } = await fakeCrew(runsDir, {
+    coverage: [coverageFile('lib/big.js', 90), coverageFile('lib/mid.js', 40)], config: { jobs: ['tests'] },
+    workspace: { publishTests: async ({ path }) => ({ status: 'pull_request', url: `https://github.example/pr/${path}`, tests: 'passed', gate: 'OK', coverage: { main: 41, pr: null }, local }) }
+  });
+  assert.equal(result.status, 'finished');
+  assert.deepEqual(run.state.steps['tdone:' + testBranchFor('lib/big.js').slice(11)].local, local);
+  const report = read(result.reportFile);
+  assert.match(report, /coverage of lib\/big\.js: 41\.0% on main, not measured on this PR; local: the new test file alone covers 62\.5% of lib\/big\.js \(5 of 8 lines\)/);
+  assert.doesNotMatch(report, /SonarQube[^\n]*local:/);
+  const none = renderReport(collectFacts({ runId: 'r', steps: { 'tdone:o': { key: 'o', kind: 'tests', path: 'lib/o.js', status: 'pull_request', url: 'u', tests: 'passed', gate: 'OK', coverage: { main: 1, pr: null }, local: { measured: false } } } }, { stopReason: 's', geminiRequests: 0 }));
+  assert.match(none, /local: not measured/);
+});
+
+test('skip counts are of distinct files across cycles, and the few-lines count is the latest cycle', () => {
+  const skip = (path, reason) => ({ path, reason });
+  const cycle = (big) => ({ selected: [], skipped: [skip('lib/huge.js', `too many uncovered lines (${big}, cap 50)`), skip('lib/mid.js', 'an open pull request already changes this file'), skip('lib/held.js', 'another fix in this file is waiting for review'), skip('lib/had.js', 'already has a pull request')], fewLines: 2 });
+  const state = {
+    runId: 'r', steps: {
+      'plan:1': { selected: [], skipped: [{ key: 'k', path: 'src/k.js', reason: 'rule not on the allowlist' }] },
+      'plan:2': { selected: [], skipped: [{ key: 'k', path: 'src/k.js', reason: 'rule not on the allowlist' }] },
+      'tests-scout:1': cycle(400), 'tests-scout:2': cycle(401), 'tests-scout:3': { ...cycle(400), fewLines: 5 },
+      'tdone:a': { key: 'a', kind: 'tests', path: 'lib/had.js', status: 'skipped', reason: 'already has a pull request' }
+    }
+  };
+  const text = renderReport(collectFacts(state, { stopReason: 's', geminiRequests: 0 }));
+  assert.match(text, /- too many uncovered lines \(cap 50\): 1 \(lib\/huge\.js\)/);
+  assert.match(text, /- an open pull request already changes this file: 1 \(lib\/mid\.js\)/);
+  assert.match(text, /- another fix in this file is waiting for review: 1 \(lib\/held\.js\)/);
+  assert.match(text, /- already has a pull request: 1 \(lib\/had\.js\)/);
+  assert.match(text, /- rule not on the allowlist: 1 \(src\/k\.js\)/);
+  assert.match(text, /- too few uncovered lines: 5 files/);
+
+  // An older state: scout steps without skipped or fewLines, a plan step without skipped.
+  const old = renderReport(collectFacts({ runId: 'r', steps: { 'tests-scout:1': { selected: [] }, 'plan:1': { selected: [] } } }, { stopReason: 's', geminiRequests: 0 }));
+  assert.doesNotMatch(old, /too few uncovered lines/);
+  assert.match(old, /## Skipped\n\nNothing\./);
+});
+
+test('a failed test run keeps its first error, masked and cut to 300 characters, in the step and the report', async () => {
+  const secret = 'ghp_SECRETSECRETSECRETSECRET1234';
+  const { result, run } = await fakeCrew(tempDir(), {
+    ...only(['tests'], { config: { maxTestPrs: 1 } }),
+    scrub: (text) => text.replaceAll(secret, '[masked]'),
+    workspace: { verifyTests: async () => ({ passed: false, tests: 'failed', gate: 'not run', reason: 'lib/big.js failed when run alone', detail: `not ok 1 - ${secret} ${'y'.repeat(400)}` }) }
+  });
+  const step = run.state.steps['tdone:' + testBranchFor('lib/big.js').slice(11)];
+  assert.equal(step.status, 'failed');
+  assert.ok(step.detail.length <= 300);
+  assert.match(step.detail, /^not ok 1 - \[masked\] y/);
+  assert.doesNotMatch(JSON.stringify(run.state), new RegExp(secret));
+  const report = read(result.reportFile);
+  assert.match(report, /failed: tests for lib\/big\.js: lib\/big\.js failed when run alone; first error: not ok 1 - \[masked\]/);
+  assert.doesNotMatch(report, new RegExp(secret));
+  // An older step without detail renders as before.
+  assert.doesNotMatch(renderReport(collectFacts({ runId: 'r', steps: { 'tdone:o': { key: 'o', kind: 'tests', path: 'lib/o.js', status: 'failed', reason: 'old', tests: 'failed', gate: 'not run' } } }, { stopReason: 's', geminiRequests: 0 })), /first error/);
+});
+
 // ---- kill and resume ----
 
 async function killedCrew(runsDir, workspaceSource, marker) {
@@ -183,6 +256,34 @@ test('the report lists tests added with coverage, and moves issues that have a p
   assert.match(report, /## Tests added\n\n- lib\/big\.js: https:\/\/github\.example\/pr\/tests-lib\/big\.js \(coverage of lib\/big\.js: 41\.0% on main, 78\.5% on this PR\)/);
   assert.match(report, /already has a pull request: 1 \(src\/b\.js\)/);
   assert.doesNotMatch(report, /Approved but not attempted\n\n- javascript:S1128 in src\/b\.js/);
+});
+
+test('the quality gate section counts test pull requests apart from fixes, and the Gemini facts say the same', async () => {
+  const facts = collectFacts({ runId: 'r', steps: { 'tdone:x': { key: 'x', kind: 'tests', path: 'lib/x.js', status: 'pull_request', tests: 'passed', gate: 'OK' } } }, { stopReason: 'done', geminiRequests: 0 });
+  const text = renderReport(facts);
+  assert.match(text, /## Quality gate\n\nThe gate ran for 1 of 1 test pull requests: 1 passed, 0 failed\./);
+  assert.doesNotMatch(text, /No fix reached/);
+
+  const mixed = collectFacts({ runId: 'r', steps: {
+    'done:a': { key: 'a', status: 'pull_request', gate: 'OK' },
+    'tdone:x': { key: 'x', kind: 'tests', path: 'lib/x.js', status: 'failed', gate: 'ERROR' },
+    'tdone:y': { key: 'y', kind: 'tests', path: 'lib/y.js', status: 'unverified', gate: 'not run' },
+    'tdone:z': { key: 'z', kind: 'tests', path: 'lib/z.js', status: 'skipped', reason: 'held' }
+  } }, { stopReason: 'done', geminiRequests: 0 });
+  const mixedText = renderReport(mixed);
+  assert.match(mixedText, /The gate ran for 1 of 1 attempted fixes: 1 passed, 0 failed\./);
+  assert.match(mixedText, /The gate ran for 1 of 2 test pull requests: 0 passed, 1 failed\./);
+
+  const none = renderReport(collectFacts({ runId: 'r', steps: {} }, { stopReason: 'done', geminiRequests: 0 }));
+  assert.match(none, /No fix or test pull request reached the quality gate\./);
+
+  const seen = [];
+  const { result } = await fakeCrew(tempDir(), {
+    ...only(['tests'], { config: { maxTestPrs: 1 } }),
+    turns: Array(20).fill((request) => { seen.push(JSON.stringify(request)); return { content: 'Summary.' }; })
+  });
+  assert.ok(seen.some((request) => request.includes('The gate ran for 1 of 1 test pull requests: 1 passed')), 'Gemini was given the test gate count');
+  assert.match(read(result.reportFile), /The gate ran for 1 of 1 test pull requests: 1 passed/);
 });
 
 test('report facts keep tests out of the fix lists and write "not measured" without numbers', () => {

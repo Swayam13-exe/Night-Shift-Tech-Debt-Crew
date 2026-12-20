@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -9,7 +9,7 @@ import { createGitHubClient, publishFix } from '../src/publish.js';
 import { reviewPullRequest } from '../src/review.js';
 import { selectTestTargets, testBranchFor } from '../src/select.js';
 import { testPrompt } from '../src/tirion.js';
-import { checkTestChange, importSpecifiers, importsNetworkModule, loadsSource, looksLikeSecretAssignment, parseDiff, parseRaw, verifyTests as verifyChange } from '../src/verify.js';
+import { checkTestChange, firstErrorLine, importSpecifiers, importsNetworkModule, loadsSource, localCoverage, looksLikeSecretAssignment, parseDiff, parseRaw, readLcov, verifyTests as verifyChange } from '../src/verify.js';
 
 const verifyTests = (options) => verifyChange({ path: 'lib/a.js', ...options });
 
@@ -36,6 +36,15 @@ test('skips files with too few lines, not source, test, generated, missing or he
   assert.equal(reasons['dist/out.js'], 'generated or vendored file');
   assert.equal(reasons['lib/gone.js'], 'file is not in the repository');
   assert.match(reasons['lib/held.js'], /waiting for review/);
+});
+
+test('files above the uncovered-lines cap are skipped with a counted reason; 0 means no cap; the order is kept', () => {
+  const items = ranked(['lib/a.js', 400], ['lib/b.js', 300], ['lib/small.js', 20]);
+  const capped = selectTestTargets(items, { files: repoFiles, testDir, minLines: 10, maxLines: 300 });
+  assert.deepEqual(capped.selected.map((file) => file.path), ['lib/b.js', 'lib/small.js']);
+  assert.deepEqual(capped.skipped, [{ path: 'lib/a.js', reason: 'too many uncovered lines (400, cap 300)' }]);
+  const open = selectTestTargets(items, { files: repoFiles, testDir, minLines: 10, maxLines: 0 });
+  assert.deepEqual(open.selected.map((file) => file.path), ['lib/a.js', 'lib/b.js', 'lib/small.js']);
 });
 
 test('the test branch is a short stable hash of the path', () => {
@@ -247,12 +256,12 @@ async function repo(change) {
 
 const addGoodTest = (worktree) => writeFileSync(join(worktree, 'test', 'a.test.js'), `${GOOD}\n`);
 
-function recorder({ solo = [true, true], suite = { ok: true, stdout: '', stderr: '' } } = {}) {
+function recorder({ solo = [true, true], suite = { ok: true, stdout: '', stderr: '' }, soloOut = '' } = {}) {
   const commands = [];
   const queue = [...solo];
   const run = async (command) => {
     commands.push(command);
-    if (command.startsWith('run-one')) return { ok: queue.shift() ?? true, timedOut: false, stdout: '', stderr: '' };
+    if (command.startsWith('run-one')) return { ok: queue.shift() ?? true, timedOut: false, stdout: soloOut, stderr: '' };
     return { timedOut: false, ...suite };
   };
   return { commands, run };
@@ -310,6 +319,27 @@ test('a new failure in the full suite fails; the known ones do not', async () =>
   assert.deepEqual([verdict.passed, verdict.tests], [false, 'failed']);
 });
 
+test('a failed run keeps its first failing line, at most 300 characters', async () => {
+  const alone = await repo(addGoodTest);
+  const out = `TAP version 13\nok 1 - fine\nnot ok 2 - adds ${'x'.repeat(400)}\nnot ok 3 - later`;
+  const verdict = await verifyTests({ worktree: alone.worktree, config, env: {}, run: recorder({ solo: [false], soloOut: out }).run });
+  assert.equal(verdict.detail.length, 300);
+  assert.match(verdict.detail, /^not ok 2 - adds x/);
+
+  const suite = await repo(addGoodTest);
+  const failed = await verifyTests({
+    worktree: suite.worktree, config, env: {},
+    run: recorder({ suite: { ok: false, stdout: '', stderr: '\u001B[31mTypeError: boom is not a function\u001B[0m\n    at x' } }).run
+  });
+  assert.equal(failed.tests, 'failed');
+  assert.equal(failed.detail, 'TypeError: boom is not a function');
+
+  const passed = await verifyTests({ worktree: (await repo(addGoodTest)).worktree, config, env: {}, run: recorder().run });
+  assert.equal('detail' in passed, false);
+  assert.equal(firstErrorLine(''), undefined);
+  assert.equal(firstErrorLine('first\nsecond'), 'first');
+});
+
 test('commitTests says so when the worker changed nothing, and titles stay short', async () => {
   const { result } = await repo(() => {});
   assert.deepEqual(result, { committed: false, reason: 'the worker changed nothing' });
@@ -333,6 +363,77 @@ test('publishes a tests change with its own title and body', async () => {
   });
   assert.equal(created[0].title, 'test: add tests for lib/a.js');
   assert.match(created[0].body, /Tests for `lib\/a\.js`/);
+});
+
+// ---- local coverage (informational) ----------------------------------------
+
+const LCOV = 'TN:\nSF:/tmp/x/lib/other.js\nLF:10\nLH:10\nend_of_record\nSF:C:\\w\\lib\\x.js\nDA:1,1\nLF:8\nLH:6\nend_of_record\n';
+const localConfig = { targetTestFileCommand: 'node --test', fixTimeoutSeconds: 600, targetTestEnv: {} };
+
+test('readLcov matches the target by path suffix and reads LH and LF', () => {
+  assert.deepEqual(readLcov(LCOV, 'lib/x.js'), { covered: 6, total: 8 });
+  assert.equal(readLcov(LCOV, 'lib/missing.js'), undefined);
+  assert.equal(readLcov('SF:lib/x.js\nLF:0\nLH:0\nend_of_record\n', 'lib/x.js'), undefined);
+  assert.equal(readLcov('garbage', 'lib/x.js'), undefined);
+});
+
+test('local coverage runs the test file alone with coverage limited to the target, and cleans up', async () => {
+  const commands = [];
+  let folder;
+  const run = async (command, args, options) => {
+    commands.push([command, options.timeoutMs]);
+    const report = /--test-reporter-destination="([^"]+)"/.exec(command)[1];
+    folder = join(report, '..');
+    writeFileSync(report, LCOV);
+    return { ok: true, timedOut: false, stdout: '', stderr: '' };
+  };
+  const got = await localCoverage({ worktree: '.', config: localConfig, testPath: 'test/x.test.js', sourcePath: 'lib/x.js', env: {}, run });
+  assert.deepEqual(got, { measured: true, percent: 75, covered: 6, total: 8 });
+  assert.match(commands[0][0], /^node --test --experimental-test-coverage --test-coverage-include=lib\/x\.js --test-reporter=lcov /);
+  assert.match(commands[0][0], / test\/x\.test\.js$/);
+  assert.ok(commands[0][1] <= 120_000, 'a hard time limit');
+  assert.equal(existsSync(folder), false, 'the temporary folder is deleted');
+  assert.equal(folder.includes('Night-Shift'), false);
+});
+
+test('local coverage says not measured on a timeout, a failed run, no report, no target line, or a throw', async () => {
+  const notMeasured = { measured: false };
+  const base = { worktree: '.', config: localConfig, testPath: 'test/x.test.js', sourcePath: 'lib/x.js', env: {} };
+  assert.deepEqual(await localCoverage({ ...base, run: async () => ({ ok: false, timedOut: true, stdout: '', stderr: '' }) }), notMeasured);
+  assert.deepEqual(await localCoverage({ ...base, run: async () => ({ ok: false, timedOut: false, stdout: '', stderr: '' }) }), notMeasured);
+  assert.deepEqual(await localCoverage({ ...base, run: async () => ({ ok: true, timedOut: false, stdout: '', stderr: '' }) }), notMeasured);
+  const other = async (command) => {
+    writeFileSync(/destination="([^"]+)"/.exec(command)[1], 'SF:lib/other.js\nLF:3\nLH:3\nend_of_record\n');
+    return { ok: true, timedOut: false, stdout: '', stderr: '' };
+  };
+  assert.deepEqual(await localCoverage({ ...base, run: other }), notMeasured);
+  assert.deepEqual(await localCoverage({ ...base, run: async () => { throw new Error('boom'); } }), notMeasured);
+  assert.deepEqual(await localCoverage({ ...base, testPath: 'test/x y;rm.js', run: async () => assert.fail('must not run') }), notMeasured);
+});
+
+test('the evidence shows the local figure only when SonarQube has none, labelled local, and it never changes the verdict', async () => {
+  const asked = review({ pr: [{ coverage: null }] });
+  const result = await reviewPullRequest({ ...asked.options, localCoverage: async () => ({ measured: true, percent: 75, covered: 6, total: 8 }) });
+  assert.equal(result.status, 'pull_request');
+  assert.deepEqual(result.local, { measured: true, percent: 75, covered: 6, total: 8 });
+  assert.match(asked.comments[0], /local: the new test file alone covers 75\.0% of lib\/x\.js \(6 of 8 lines\)/);
+  assert.match(asked.comments[0], /Coverage: not measured \(SonarQube has no coverage/);
+
+  const sonarHas = review({ pr: [{ coverage: 50 }] });
+  let called = 0;
+  const kept = await reviewPullRequest({ ...sonarHas.options, localCoverage: async () => { called += 1; return { measured: true, percent: 1, covered: 1, total: 100 }; } });
+  assert.equal(called, 0);
+  assert.equal('local' in kept, false);
+  assert.doesNotMatch(sonarHas.comments[0], /local:/);
+
+  const thrown = review({ pr: [{ coverage: null }] });
+  const same = await reviewPullRequest({ ...thrown.options, localCoverage: async () => { throw new Error('x'); } });
+  assert.deepEqual([same.status, same.gate, same.local], ['pull_request', 'OK', { measured: false }]);
+  assert.match(thrown.comments[0], /local: not measured/);
+
+  const failing = review({ pr: [{ coverage: null }], gate: 'ERROR' });
+  const closed = await reviewPullRequest({ ...failing.options, localCoverage: async () => ({ measured: true, percent: 100, covered: 8, total: 8 }) });
+  assert.equal(closed.status, 'failed');
 });
 
 function review({ main = { coverage: 41 }, pr = [{ coverage: 78.5 }], gate = 'OK', draft = true } = {}) {
