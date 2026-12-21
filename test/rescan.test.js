@@ -52,7 +52,7 @@ test('an empty cycle waits, scans again and picks up a new finding', async () =>
 test('the deadline cuts a wait short and ends the run', async () => {
   const time = clock();
   const { result } = await fakeCrew(tempDir(), { issues: [], ...time, config: { rescanMinutes: 45 } });
-  assert.equal(result.stopReason, 'the time limit of 1 hours was reached');
+  assert.equal(result.stopReason, 'the time limit of 1 hour was reached');
   assert.equal(time.at(), 60);
   assert.equal(total(time.slept), 60);
 });
@@ -69,7 +69,7 @@ test('finished attempts, verified or failed, are not repeated after a rescan', a
     }
   });
   assert.deepEqual(lines(calls), ['fix a', 'fix b', 'tests lib/big.js', 'tests lib/mid.js']);
-  assert.equal(result.stopReason, 'the time limit of 1 hours was reached');
+  assert.equal(result.stopReason, 'the time limit of 1 hour was reached');
   assert.ok(run.state.idleCycles >= 2);
 });
 

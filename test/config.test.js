@@ -48,6 +48,15 @@ test('TEST_MAX_UNCOVERED_LINES defaults to 300, 0 means no cap, and it is valida
   assert.equal(loadConfig({ ...base, MIN_UNCOVERED_LINES: '500', TEST_MAX_UNCOVERED_LINES: '0' }).minUncoveredLines, 500);
 });
 
+test('OMEGA_JOURNAL is on by default and takes only on or off', () => {
+  assert.equal(loadConfig(base).omegaJournal, true);
+  assert.equal(loadConfig({ ...base, OMEGA_JOURNAL: ' On ' }).omegaJournal, true);
+  assert.equal(loadConfig({ ...base, OMEGA_JOURNAL: 'off' }).omegaJournal, false);
+  for (const bad of ['yes', 'false', '0']) {
+    assert.throws(() => loadConfig({ ...base, OMEGA_JOURNAL: bad }), /OMEGA_JOURNAL must be on or off/, bad);
+  }
+});
+
 test('RESCAN_MINUTES is off by default and takes a whole number from 0 to 240', () => {
   assert.equal(loadConfig(base).rescanMinutes, 0);
   assert.equal(loadConfig({ ...base, RESCAN_MINUTES: '0' }).rescanMinutes, 0);

@@ -150,7 +150,7 @@ export function renderReport(facts, summary) {
   return [
     `# Night crew report, run ${facts.runId}${facts.interim ? ' (interim, run still going)' : ''}`,
     '',
-    `${facts.interim ? 'Interim, run still going' : `Ended because ${facts.stopReason}`}. Verified fixes: ${facts.fixes}. Attempts: ${facts.attempts}. Verified test pull requests: ${facts.testPrs}. Gemini requests today: ${facts.geminiRequests}.`,
+    `${facts.interim ? 'Interim, run still going' : `Ended because ${facts.stopReason}`}. Verified fixes: ${facts.fixes}. Attempts: ${facts.attempts}. Verified test pull requests: ${facts.testPrs}.${facts.geminiRequests === undefined ? '' : ` Gemini requests today: ${facts.geminiRequests}.`}`,
     '',
     ...(summary ? ['## Summary (written by Gemini; the lists below come from the log)', '', summary.trim(), ''] : []),
     ...section('Fixed, pull request ready for review', facts.opened.map((item) => `${line(item)}: ${item.url} (tests ${item.tests}, gate ${item.gate})`)),

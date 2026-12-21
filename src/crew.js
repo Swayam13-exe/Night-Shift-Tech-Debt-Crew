@@ -7,7 +7,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { agent, agentStep, createOmega, defineWorkflow, inputStep, outputStep, tool, toolStep } from '@future-agi/omega-core';
+import { SqliteOmegaDurableTaskJournalStore, agent, agentStep, createOmega, defineWorkflow, inputStep, outputStep, tool, toolStep } from '@future-agi/omega-core';
 import { rankCoverage, rankIssues } from './rank.js';
 import { FIX_RUNNING, HELD_BY_FIX, HELD_BY_PULL_REQUEST, claimsDecision, collectFacts, renderReport, templateSummary } from './report.js';
 import { selectSafe, selectTestTargets, testBranchFor } from './select.js';
@@ -17,6 +17,8 @@ const BATCH = 40;
 const REPAIRABLE = [/^[\w./-]+ failed when run alone \(run [12] of 2\)$/, /^the new tests do not load /, /^lint failed: /];
 // A wait sleeps in short steps, so a clock that jumps (a laptop that slept) is noticed soon.
 const WAIT_STEP_MS = 60_000;
+// Omega's record of tool step calls, in the run folder. state.json stays the crew's own step store.
+const TOOL_JOURNAL_FILE = 'omega-journal.sqlite';
 
 const PLANNER = 'You are the planner of an unattended code-fix crew. Fixed rules have already approved the issues below. ' +
   'You may only veto: reject an issue when fixing it needs a design decision, changes behaviour callers rely on, ' +
@@ -47,6 +49,7 @@ const define = (name, execute) => tool({ name, description: name, inputSchema: {
 
 export async function runCrew({ config, run, journal, provider, gate, sonar, github, workspace, scrub = (text) => text, now = () => Date.now(), sleep = delay }) {
   const { state } = run;
+  let toolJournal; // set while the run is going, if its store could be opened
   const deadline = now() + config.maxRunHours * 3_600_000;
   const had = (key) => Object.hasOwn(state.steps, key);
   const doneKeys = () => Object.keys(state.steps).filter((key) => key.startsWith('done:'));
@@ -77,7 +80,7 @@ export async function runCrew({ config, run, journal, provider, gate, sonar, git
   /** Runs one workflow and logs who handed to whom. */
   async function handoff(id, steps, { tools = [], agents = [], input = id } = {}) {
     const workflow = defineWorkflow({ id, name: id, steps: [inputStep(), ...steps] }).workflow;
-    const app = createOmega({ providers: [provider], agents, tools });
+    const app = createOmega({ providers: [provider], agents, tools, ...(toolJournal ? { journal: toolJournal } : {}) });
     const result = await app.runWorkflow(workflow, input);
     for (const step of result.steps) {
       if (step.kind !== 'input' && step.kind !== 'output') journal.record(step.nodeId, 'handoff', `${id}: step ${step.status}`);
@@ -482,7 +485,7 @@ export async function runCrew({ config, run, journal, provider, gate, sonar, git
       run.save();
       const blocked = order.map((job) => (job === 'fix' ? limitReached() : testsBlocked()));
       if (blocked.every(Boolean)) return endReason(blocked.map((text) => ({ state: 'limit', text })));
-      const timeUp = `the time limit of ${config.maxRunHours} hours was reached`;
+      const timeUp = `the time limit of ${config.maxRunHours} ${config.maxRunHours === 1 ? 'hour' : 'hours'} was reached`;
       if (now() >= deadline) return timeUp;
       // Cycles that found nothing and led to a wait do not count toward MAX_CYCLES.
       if (config.maxCycles > 0 && cycle - (state.idleCycles ?? 0) > config.maxCycles) return `the limit of ${config.maxCycles} cycles was reached`;
@@ -516,11 +519,13 @@ export async function runCrew({ config, run, journal, provider, gate, sonar, git
       }
     }
     const facts = factsFor(stopReason, { alreadyHavePr: have });
-    const save = (summary) => writeReport(facts, summary);
+    // Counted when the report is written, so the summary's own request is in it.
+    const save = (summary) => writeReport({ ...facts, geminiRequests: gate.usage().count }, summary);
     save(); // the report exists even if the summary call never returns
     if (!gate.exhausted) {
       try {
-        const summary = await ask('report', 'reporter', REPORTER, renderReport(facts));
+        // Without the request count: it is not final until this request has been sent.
+        const summary = await ask('report', 'reporter', REPORTER, renderReport({ ...facts, geminiRequests: undefined }));
         if (claimsDecision(summary)) {
           journal.record('reporter', 'summary_rejected', 'Gemini summary rejected: it claims something was merged, approved or reviewed; the fixed summary is used');
           save(templateSummary(facts));
@@ -528,6 +533,7 @@ export async function runCrew({ config, run, journal, provider, gate, sonar, git
           save(summary);
         }
       } catch (error) {
+        save(); // the failed request still counts
         journal.record('reporter', 'no_summary', `Report written without a summary: ${error.message}`);
       }
     }
@@ -537,16 +543,29 @@ export async function runCrew({ config, run, journal, provider, gate, sonar, git
 
   const verb = run.resumed ? 'Resuming' : 'Starting';
   journal.record('crew', run.resumed ? 'resume' : 'start', `${verb} run ${state.runId}${run.resumed ? ` (${Object.keys(state.steps).length} steps already saved)` : ''}`);
-  let stopReason;
-  let status = 'finished';
-  try {
-    stopReason = await work();
-  } catch (error) {
-    status = 'stopped';
-    stopReason = gate.exhausted ? 'the Gemini daily quota is used up; start the crew again after it resets' : scrub(error.message);
+  let store;
+  if (config.omegaJournal !== false) {
+    try {
+      store = await SqliteOmegaDurableTaskJournalStore.open(join(run.dir, TOOL_JOURNAL_FILE));
+      toolJournal = { store, runId: state.runId };
+    } catch (error) {
+      journal.record('crew', 'warning', `Could not open the Omega tool journal, so the run goes on without it: ${scrub(error.message)}`);
+    }
   }
-  journal.record('crew', status, `Run ${status}: ${stopReason}`);
-  const reportFile = await report(stopReason);
-  run.setStatus(status);
-  return { status, stopReason, reportFile };
+  try {
+    let stopReason;
+    let status = 'finished';
+    try {
+      stopReason = await work();
+    } catch (error) {
+      status = 'stopped';
+      stopReason = gate.exhausted ? 'the Gemini daily quota is used up; start the crew again after it resets' : scrub(error.message);
+    }
+    journal.record('crew', status, `Run ${status}: ${stopReason}`);
+    const reportFile = await report(stopReason);
+    run.setStatus(status);
+    return { status, stopReason, reportFile };
+  } finally {
+    store?.close();
+  }
 }

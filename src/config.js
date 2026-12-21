@@ -56,6 +56,8 @@ const TEXT = {
   GITHUB_TOKEN: { key: 'githubToken' },
   GEMINI_MODEL: { key: 'geminiModel', fallback: DEFAULT_MODEL },
   VORTEX_CLOUD: { key: 'vortexCloud' },
+  // on or off: whether Omega writes its tool journal in the run folder.
+  OMEGA_JOURNAL: { key: 'omegaJournal', fallback: 'on' },
   // Read by src/tools.js.
   GIT_BIN: { key: 'gitBin' },
   TIRION_BIN: { key: 'tirionBin' }
@@ -99,6 +101,12 @@ function parseJobs(text) {
   return Object.freeze(jobs);
 }
 
+function parseSwitch(name, text) {
+  const value = text.toLowerCase();
+  if (value !== 'on' && value !== 'off') throw new Error(`${name} must be on or off`);
+  return value === 'on';
+}
+
 /** A relative folder inside the target, written with forward slashes and no "..". */
 export function parseTestDir(text) {
   const slashed = text.replaceAll('\\', '/');
@@ -126,6 +134,7 @@ export function loadConfig(env = process.env) {
     throw new Error('MIN_UNCOVERED_LINES must not be above TEST_MAX_UNCOVERED_LINES (use 0 for no cap)');
   }
   config.jobs = parseJobs(config.jobs);
+  config.omegaJournal = parseSwitch('OMEGA_JOURNAL', config.omegaJournal);
   config.targetTestDir = parseTestDir(config.targetTestDir);
   config.targetTestEnv = Object.freeze(parseTestEnv(config.targetTestEnv));
   config.ruleAllowlist = Object.freeze((config.ruleAllowlist ?? '').split(',').map((item) => item.trim()).filter(Boolean));

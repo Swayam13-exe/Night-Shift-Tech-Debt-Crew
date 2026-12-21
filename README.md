@@ -126,11 +126,14 @@ To run it every night, have cron or Windows Task Scheduler call `npm start` in t
 | `TEST_MAX_UNCOVERED_LINES` | 300 | The tests job skips files with more uncovered lines than this; 0 means no cap |
 | `TARGET_TEST_DIR` | `test` | The folder of the target where the tests job may add or change files |
 | `TARGET_TEST_FILE_COMMAND` | `node --test` | Runs one test file; the file's path is appended |
+| `OMEGA_JOURNAL` | `on` | `on` or `off`: whether Omega's tool journal is written to `omega-journal.sqlite` in the run folder |
 | `MAX_CYCLES` | 0 | Scout-to-verify rounds; 0 means no limit |
 | `MAX_RUN_HOURS` | 8 | No new fix starts after this long |
 | `RESCAN_MINUTES` | 0 | When no job finds work, wait this long (up to 240) and scan again; 0 ends the run. Waiting cycles do not count toward `MAX_CYCLES` |
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | The model, changeable without code changes |
 | `GEMINI_RPM` / `GEMINI_RPD` | 12 / 500 | Pacing per minute and hard daily budget |
+
+`MAX_RUN_HOURS` counts from the latest start of the crew, so a resumed run gets a full new window.
 
 For a long night, raise `MAX_FIXES` (for example to 40). After each round the crew reads the issues again, and it
 ends as soon as no eligible issue is left, unless `RESCAN_MINUTES` is set: then it waits and scans again
@@ -198,8 +201,9 @@ If you kill the crew while Tirion is working, check that no `tirion` process is 
 
 - For test-only pull requests SonarQube reports no coverage on the pull request. A passing gate there means no new
   issues, together with green required checks. It does not show a coverage gain.
-- The `OMEGA_WORKFLOW_TOOL_JOURNAL_ABSENT` warning is expected. The crew keeps its own step store in `state.json`,
-  so finished steps are not repeated on resume.
+- Omega's tool journal is written to `omega-journal.sqlite` in the run folder. With `OMEGA_JOURNAL=off`, or if it
+  cannot be opened, the run goes on without it and the `OMEGA_WORKFLOW_TOOL_JOURNAL_ABSENT` warning is expected.
+  Either way the crew's own step store in `state.json` keeps finished steps from being repeated.
 - Lint is skipped, not failed, when ESLint or its config is missing.
 
 ## Development
