@@ -82,11 +82,13 @@ To run it every night, have cron or Windows Task Scheduler call `npm start` in t
 | `MAX_ATTEMPTS` | 10 | Attempts, failed and unverified ones included, before the run stops |
 | `MAX_CYCLES` | 0 | Scout-to-verify rounds; 0 means no limit |
 | `MAX_RUN_HOURS` | 8 | No new fix starts after this long |
+| `RESCAN_MINUTES` | 0 | When no job finds work, wait this long (up to 240) and scan again; 0 ends the run. Waiting cycles do not count toward `MAX_CYCLES` |
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | The model, changeable without code changes |
 | `GEMINI_RPM` / `GEMINI_RPD` | 12 / 500 | Pacing per minute and hard daily budget |
 
 For a long night, raise `MAX_FIXES` (for example to 40). After each round the crew reads the issues again, and it
-ends as soon as no eligible issue is left: it never fills time. How long a run lasts depends on your backlog.
+ends as soon as no eligible issue is left, unless `RESCAN_MINUTES` is set: then it waits and scans again
+until `MAX_RUN_HOURS` or `MAX_CYCLES`. How long a run lasts depends on your backlog.
 
 A rate-limit reply makes the crew wait and retry. A daily quota error stops the run, saves it and writes the
 report; the next `npm start` continues it.

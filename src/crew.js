@@ -6,12 +6,15 @@
 
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { agent, agentStep, createOmega, defineWorkflow, inputStep, outputStep, tool, toolStep } from '@future-agi/omega-core';
 import { rankCoverage, rankIssues } from './rank.js';
-import { claimsDecision, collectFacts, renderReport, templateSummary } from './report.js';
+import { FIX_RUNNING, HELD_BY_FIX, HELD_BY_PULL_REQUEST, claimsDecision, collectFacts, renderReport, templateSummary } from './report.js';
 import { selectSafe, selectTestTargets, testBranchFor } from './select.js';
 
 const BATCH = 40;
+// A wait sleeps in short steps, so a clock that jumps (a laptop that slept) is noticed soon.
+const WAIT_STEP_MS = 60_000;
 
 const PLANNER = 'You are the planner of an unattended code-fix crew. Fixed rules have already approved the issues below. ' +
   'You may only veto: reject an issue when fixing it needs a design decision, changes behaviour callers rely on, ' +
@@ -40,7 +43,7 @@ export function parseVeto(text, keys) {
 const call = (name) => toolStep(name, name, { arguments: {} });
 const define = (name, execute) => tool({ name, description: name, inputSchema: {}, execute });
 
-export async function runCrew({ config, run, journal, provider, gate, sonar, github, workspace, scrub = (text) => text, now = () => Date.now() }) {
+export async function runCrew({ config, run, journal, provider, gate, sonar, github, workspace, scrub = (text) => text, now = () => Date.now(), sleep = delay }) {
   const { state } = run;
   const deadline = now() + config.maxRunHours * 3_600_000;
   const had = (key) => Object.hasOwn(state.steps, key);
@@ -92,7 +95,7 @@ export async function runCrew({ config, run, journal, provider, gate, sonar, git
   async function discover(cycle) {
     if (had(`scout:${cycle}`) && had(`plan:${cycle}`)) {
       journal.record('scout', 'resumed', `Cycle ${cycle}: scout and planner rules already done, skipped (resumed)`);
-      return state.steps[`plan:${cycle}`].selected.slice(0, BATCH);
+      return state.steps[`plan:${cycle}`].selected;
     }
     const scout = define('scout', async () => {
       const scouted = had(`scout:${cycle}`);
@@ -124,7 +127,7 @@ export async function runCrew({ config, run, journal, provider, gate, sonar, git
       return { approved: plan.selected.length };
     });
     await handoff(`discover-${cycle}`, [call('scout'), call('planner_rules')], { tools: [scout, rules] });
-    return state.steps[`plan:${cycle}`].selected.slice(0, BATCH);
+    return state.steps[`plan:${cycle}`].selected;
   }
 
   async function veto(cycle, candidates) {
@@ -144,13 +147,28 @@ export async function runCrew({ config, run, journal, provider, gate, sonar, git
     return candidates.filter((item) => !rejected.has(item.key));
   }
 
-  async function skipReason(issue, branch) {
-    if (state.steps[`fix:${issue.key}`]) return undefined; // our own work, interrupted
-    const taken = doneKeys().map((key) => state.steps[key])
-      .some((item) => item.path === issue.path && (item.status === 'pull_request' || item.status === 'unverified'));
-    if (taken) return 'another fix in this file is waiting for review';
-    if (await github.findPullRequest(branch)) return 'already has a pull request';
-    return undefined;
+  // ---- holds: never saved as a step, so each cycle works them out again ----
+
+  /** URLs of this run's fix pull requests that are no longer open. */
+  let released = new Set();
+  const holding = () => doneKeys().map((key) => state.steps[key])
+    .filter((item) => item.status === 'pull_request' || item.status === 'unverified');
+  const waitingFix = (path) => holding().some((item) => item.path === path && !released.has(item.url));
+
+  /** With rescans on, a fix pull request that was closed or merged no longer holds its file. `pulls` are the open ones. */
+  function release(pulls) {
+    if (!(config.rescanMinutes > 0)) return;
+    const open = new Set(pulls.map((pull) => pull.url));
+    released = new Set(holding().map((item) => item.url).filter((url) => url && !open.has(url)));
+  }
+
+  /** Lists an issue as held for the report, and logs it unless it was already held in `previous`. */
+  function hold(issue, previous = {}) {
+    state.held ??= {};
+    const known = state.held[issue.key] ?? previous[issue.key];
+    state.held[issue.key] = { key: issue.key, path: issue.path, reason: HELD_BY_FIX };
+    run.save();
+    if (!known) journal.record('planner', 'skip', `Skipped ${issue.path} (${issue.key}): ${HELD_BY_FIX}`);
   }
 
   async function judge(issue, branch, cycle) {
@@ -205,7 +223,9 @@ export async function runCrew({ config, run, journal, provider, gate, sonar, git
   }
 
   async function consider(issue, cycle) {
-    const reason = await skipReason(issue, branchFor(issue.key));
+    const own = state.steps[`fix:${issue.key}`]; // our own work, interrupted
+    if (!own && waitingFix(issue.path)) return hold(issue);
+    const reason = !own && await github.findPullRequest(branchFor(issue.key)) ? 'already has a pull request' : undefined;
     if (!reason) return handle(issue, cycle);
     await run.step(`done:${issue.key}`, () => ({ key: issue.key, rule: issue.rule, path: issue.path, status: 'skipped', reason }));
     journal.record('planner', 'skip', `Skipped ${issue.path} (${issue.key}): ${reason}`);
@@ -217,13 +237,11 @@ export async function runCrew({ config, run, journal, provider, gate, sonar, git
 
   /** Why another job holds the file, or undefined. `openFiles` are the files of the fork's open pull requests. */
   function heldReason(path, openFiles) {
-    const waiting = doneKeys().map((key) => state.steps[key])
-      .some((item) => item.path === path && (item.status === 'pull_request' || item.status === 'unverified'));
-    if (waiting) return 'another fix in this file is waiting for review';
+    if (waitingFix(path)) return HELD_BY_FIX;
     const running = Object.entries(state.steps).some(([key, value]) => key.startsWith('fix:') && value?.committed &&
       value.files?.includes(path) && !had(`done:${key.slice('fix:'.length)}`));
-    if (running) return 'a fix in this file is in progress';
-    if (openFiles?.includes(path)) return 'an open pull request already changes this file';
+    if (running) return FIX_RUNNING;
+    if (openFiles?.includes(path)) return HELD_BY_PULL_REQUEST;
     return undefined;
   }
 
@@ -238,7 +256,9 @@ export async function runCrew({ config, run, journal, provider, gate, sonar, git
         const fewLines = ranked.length - big.length;
         let openFiles;
         try {
-          openFiles = (await github.openPullRequestFiles()).flatMap((pull) => pull.files);
+          const pulls = await github.openPullRequestFiles();
+          release(pulls);
+          openFiles = pulls.flatMap((pull) => pull.files);
         } catch (error) {
           // Without the open pull requests the crew cannot tell what is held, so it takes nothing this cycle.
           return { selected: [], skipped: [], fewLines, openRead: false, error: scrub(error.message) };
@@ -319,7 +339,14 @@ export async function runCrew({ config, run, journal, provider, gate, sonar, git
     const key = testKey(file.path);
     let reason;
     if (!state.steps[`tests:${key}`]) { // otherwise it is our own work, interrupted
-      reason = heldReason(file.path) ?? (await github.findPullRequest(branch) ? 'already has a pull request' : undefined);
+      const held = heldReason(file.path);
+      if (held) {
+        state.heldTests[key] = { key, path: file.path, reason: held };
+        run.save();
+        journal.record('planner', 'skip', `Skipped ${file.path} (tests job): ${held}`);
+        return;
+      }
+      reason = await github.findPullRequest(branch) ? 'already has a pull request' : undefined;
     }
     if (!reason) return handleTest(file, key, branch);
     await run.step(`tdone:${key}`, () => ({ key, kind: 'tests', path: file.path, status: 'skipped', reason }));
@@ -327,6 +354,7 @@ export async function runCrew({ config, run, journal, provider, gate, sonar, git
   }
 
   async function testsJob(cycle) {
+    state.heldTests = {};
     const plan = await testsScout(cycle);
     const fresh = plan.selected.filter((file) => !had(`tdone:${testKey(file.path)}`));
     const finished = plan.selected.length - fresh.length;
@@ -340,7 +368,23 @@ export async function runCrew({ config, run, journal, provider, gate, sonar, git
   }
 
   async function fixJob(cycle) {
-    const candidates = await discover(cycle);
+    const planned = await discover(cycle);
+    const previous = state.held ?? {};
+    state.held = {};
+    released = new Set();
+    if (config.rescanMinutes > 0 && holding().some((item) => item.url)) {
+      try {
+        release(await github.openPullRequestFiles());
+      } catch {
+        // unknown: every hold stays
+      }
+    }
+    // Held issues are left out before the planner is asked: they must neither cost a request nor count as work.
+    const candidates = planned.filter((issue) => {
+      if (had(`done:${issue.key}`) || had(`fix:${issue.key}`) || !waitingFix(issue.path)) return true;
+      hold(issue, previous);
+      return false;
+    }).slice(0, BATCH);
     if (candidates.length === 0) return { state: 'empty' };
     const approved = await veto(cycle, candidates);
     const finished = approved.filter((issue) => had(`done:${issue.key}`)).length;
@@ -381,6 +425,20 @@ export async function runCrew({ config, run, journal, provider, gate, sonar, git
     journal.record('crew', 'baseline', `Clean base has ${baseline.failing.length} failing tests, which a fix may not add to`);
   }
 
+  const factsFor = (stopReason, extra = {}) => collectFacts(state, { stopReason, geminiRequests: gate.usage().count, fixes: fixes(), attempts: attempts(), testPrs: testPrs(), ...extra });
+  const reportPath = join(run.dir, 'report.md');
+  const writeReport = (facts, summary) => writeFileSync(reportPath, scrub(renderReport(facts, summary)));
+
+  /** Waits for the saved wake-up time, or for the deadline if that comes first. */
+  async function waitForWake() {
+    const { until } = state.wait;
+    journal.record('crew', 'waiting', `No job found work; waiting until ${new Date(until).toISOString()} to scan again`);
+    const end = Math.min(until, deadline);
+    while (now() < end) await sleep(Math.min(end - now(), WAIT_STEP_MS));
+    delete state.wait;
+    run.save();
+  }
+
   async function work() {
     if (workspace.prepare) {
       await workspace.prepare();
@@ -392,29 +450,41 @@ export async function runCrew({ config, run, journal, provider, gate, sonar, git
       run.save();
       const blocked = order.map((job) => (job === 'fix' ? limitReached() : testsBlocked()));
       if (blocked.every(Boolean)) return endReason(blocked.map((text) => ({ state: 'limit', text })));
-      if (now() >= deadline) return `the time limit of ${config.maxRunHours} hours was reached`;
-      if (config.maxCycles > 0 && cycle > config.maxCycles) return `the limit of ${config.maxCycles} cycles was reached`;
+      const timeUp = `the time limit of ${config.maxRunHours} hours was reached`;
+      if (now() >= deadline) return timeUp;
+      // Cycles that found nothing and led to a wait do not count toward MAX_CYCLES.
+      if (config.maxCycles > 0 && cycle - (state.idleCycles ?? 0) > config.maxCycles) return `the limit of ${config.maxCycles} cycles was reached`;
+      if (state.wait) {
+        if (config.rescanMinutes > 0) await waitForWake();
+        else delete state.wait;
+        if (now() >= deadline) return timeUp;
+      }
 
       const results = await runJobs(cycle);
-      // A cycle in which no job found anything ends the run: nothing loops without work.
-      if (!results.some((item) => item.state === 'worked')) return endReason(results);
+      writeReport(factsFor('', { interim: true }));
+      if (results.some((item) => item.state === 'worked')) continue;
+      // Without rescans, a cycle in which no job found anything ends the run.
+      if (!(config.rescanMinutes > 0) || results.every((item) => item.state === 'limit')) return endReason(results);
+      // Saved together, so a killed run neither rescans early nor waits twice.
+      state.idleCycles = (state.idleCycles ?? 0) + 1;
+      state.cycle = cycle + 1;
+      state.wait = { until: now() + config.rescanMinutes * 60_000 };
+      run.save();
     }
   }
 
   async function report(stopReason) {
-    const factsFor = (alreadyHavePr) => collectFacts(state, { stopReason, geminiRequests: gate.usage().count, fixes: fixes(), attempts: attempts(), testPrs: testPrs(), alreadyHavePr });
     // Approved issues the run never reached may already have a pull request: they are skipped, not waiting.
     const have = new Set();
-    for (const item of factsFor(have).waiting) {
+    for (const item of factsFor(stopReason, { alreadyHavePr: have }).waiting) {
       try {
         if (await github.findPullRequest(branchFor(item.key))) have.add(item.key);
       } catch {
         // unknown: the issue stays in the waiting list
       }
     }
-    const facts = factsFor(have);
-    const file = join(run.dir, 'report.md');
-    const save = (summary) => writeFileSync(file, scrub(renderReport(facts, summary)));
+    const facts = factsFor(stopReason, { alreadyHavePr: have });
+    const save = (summary) => writeReport(facts, summary);
     save(); // the report exists even if the summary call never returns
     if (!gate.exhausted) {
       try {
@@ -429,8 +499,8 @@ export async function runCrew({ config, run, journal, provider, gate, sonar, git
         journal.record('reporter', 'no_summary', `Report written without a summary: ${error.message}`);
       }
     }
-    journal.record('reporter', 'report', `Wrote ${file}`);
-    return file;
+    journal.record('reporter', 'report', `Wrote ${reportPath}`);
+    return reportPath;
   }
 
   const verb = run.resumed ? 'Resuming' : 'Starting';

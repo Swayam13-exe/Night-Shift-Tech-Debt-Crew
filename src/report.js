@@ -6,12 +6,32 @@ function steps(state, prefix) {
   return Object.entries(state.steps).filter(([key]) => key.startsWith(prefix)).map(([, value]) => value);
 }
 
+export const HELD_BY_FIX = 'another fix in this file is waiting for review';
+export const FIX_RUNNING = 'a fix in this file is in progress';
+export const HELD_BY_PULL_REQUEST = 'an open pull request already changes this file';
+/** Holds that can end during a run. */
+const TEMPORARY = new Set([HELD_BY_FIX, FIX_RUNNING, HELD_BY_PULL_REQUEST]);
+
+/** The tests job's scout steps, oldest cycle first. */
+function testScouts(state) {
+  const cycle = (key) => Number(key.slice('tests-scout:'.length)) || 0;
+  return Object.entries(state.steps).filter(([key]) => key.startsWith('tests-scout:'))
+    .sort(([a], [b]) => cycle(a) - cycle(b))
+    .map(([, value]) => value);
+}
+
+/** Lasting skips from every cycle; holds only from the latest scout that could judge them, and not for a file since attempted. */
+function testScoutSkips(state) {
+  const scouts = testScouts(state);
+  const latest = scouts.filter((scout) => scout.openRead !== false).at(-1);
+  const attempted = new Set(steps(state, 'tdone:').filter((item) => item.status !== 'skipped').map((item) => item.path));
+  return scouts.flatMap((scout) => (scout.skipped ?? [])
+    .filter((item) => !TEMPORARY.has(item.reason) || (scout === latest && !attempted.has(item.path))));
+}
+
 /** The count of files below the minimum from the latest scout cycle: the scout sees all files each cycle, so cycles never add up. */
 function latestFewLines(state) {
-  const scouts = Object.entries(state.steps).filter(([key]) => key.startsWith('tests-scout:'))
-    .map(([key, value]) => ({ cycle: Number(key.slice('tests-scout:'.length)), value }))
-    .sort((a, b) => (Number.isFinite(a.cycle) ? a.cycle : 0) - (Number.isFinite(b.cycle) ? b.cycle : 0));
-  return scouts.at(-1)?.value.fewLines ?? 0;
+  return testScouts(state).at(-1)?.fewLines ?? 0;
 }
 
 /** One entry per file and reason: a skip recorded again in a later cycle is the same skip. Counts in the reason ("400, cap 50") do not make it a new one. */
@@ -30,7 +50,7 @@ function distinctSkips(items) {
  * have a pull request: they are reported as skipped, not as waiting. Test steps (tdone:,
  * tests-scout:) are read apart from the fix steps and never count as fixes.
  */
-export function collectFacts(state, { stopReason, geminiRequests, fixes = 0, attempts = 0, testPrs = 0, alreadyHavePr = new Set() }) {
+export function collectFacts(state, { stopReason, geminiRequests, fixes = 0, attempts = 0, testPrs = 0, alreadyHavePr = new Set(), interim = false }) {
   const done = steps(state, 'done:');
   const of = (status) => done.filter((item) => item.status === status);
   const tdone = steps(state, 'tdone:');
@@ -40,18 +60,23 @@ export function collectFacts(state, { stopReason, geminiRequests, fixes = 0, att
     ...steps(state, 'veto:').flatMap((veto) => veto.vetoed.map((item) => ({ ...item, reason: `vetoed by the planner: ${item.reason}` }))),
     ...of('skipped')
   ];
-  const handled = new Set([...done, ...base].map((item) => item.key));
+  const held = Object.values(state.held ?? {}).filter((item) => !Object.hasOwn(state.steps, `done:${item.key}`));
+  const heldTests = Object.values(state.heldTests ?? {}).filter((item) => !Object.hasOwn(state.steps, `tdone:${item.key}`));
+  const handled = new Set([...done, ...base, ...held].map((item) => item.key));
   const approved = steps(state, 'plan:').flatMap((plan) => plan.selected);
   const paths = new Map(approved.map((item) => [item.key, item.path]));
   const unattempted = approved.filter((item) => !handled.has(item.key));
   const skipped = [
     ...base,
     ...unattempted.filter((item) => alreadyHavePr.has(item.key)).map((item) => ({ key: item.key, path: item.path, reason: 'already has a pull request' })),
-    ...steps(state, 'tests-scout:').flatMap((scout) => scout.skipped ?? []),
+    ...testScoutSkips(state),
+    ...held,
+    ...heldTests,
     ...testsOf('skipped')
   ];
   return {
     runId: state.runId,
+    interim,
     stopReason,
     geminiRequests,
     fixes,
@@ -123,9 +148,9 @@ export function renderReport(facts, summary) {
   ];
   const closed = (item) => (item.closed ? `; pull request closed${item.branchDeleted ? ', fix branch deleted' : ', fix branch kept'}: ${item.url}` : '');
   return [
-    `# Night crew report, run ${facts.runId}`,
+    `# Night crew report, run ${facts.runId}${facts.interim ? ' (interim, run still going)' : ''}`,
     '',
-    `Ended because ${facts.stopReason}. Verified fixes: ${facts.fixes}. Attempts: ${facts.attempts}. Verified test pull requests: ${facts.testPrs}. Gemini requests today: ${facts.geminiRequests}.`,
+    `${facts.interim ? 'Interim, run still going' : `Ended because ${facts.stopReason}`}. Verified fixes: ${facts.fixes}. Attempts: ${facts.attempts}. Verified test pull requests: ${facts.testPrs}. Gemini requests today: ${facts.geminiRequests}.`,
     '',
     ...(summary ? ['## Summary (written by Gemini; the lists below come from the log)', '', summary.trim(), ''] : []),
     ...section('Fixed, pull request ready for review', facts.opened.map((item) => `${line(item)}: ${item.url} (tests ${item.tests}, gate ${item.gate})`)),

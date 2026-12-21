@@ -17,6 +17,8 @@ const NUMBERS = {
   TEST_MAX_UNCOVERED_LINES: { key: 'testMaxUncoveredLines', fallback: 300, min: 0 },
   MAX_CYCLES: { key: 'maxCycles', fallback: 0, min: 0 },
   MAX_RUN_HOURS: { key: 'maxRunHours', fallback: 8, min: 1 },
+  // When no job finds work, wait this long and scan again instead of ending; 0 means off.
+  RESCAN_MINUTES: { key: 'rescanMinutes', fallback: 0, min: 0, max: 240 },
   // The free tier allows 15 requests a minute, so the crew stays below it.
   GEMINI_RPM: { key: 'geminiRpm', fallback: 12, min: 1, max: 14 },
   GEMINI_RPD: { key: 'geminiRpd', fallback: 500, min: 1 },

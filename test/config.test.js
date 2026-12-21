@@ -48,6 +48,15 @@ test('TEST_MAX_UNCOVERED_LINES defaults to 300, 0 means no cap, and it is valida
   assert.equal(loadConfig({ ...base, MIN_UNCOVERED_LINES: '500', TEST_MAX_UNCOVERED_LINES: '0' }).minUncoveredLines, 500);
 });
 
+test('RESCAN_MINUTES is off by default and takes a whole number from 0 to 240', () => {
+  assert.equal(loadConfig(base).rescanMinutes, 0);
+  assert.equal(loadConfig({ ...base, RESCAN_MINUTES: '0' }).rescanMinutes, 0);
+  assert.equal(loadConfig({ ...base, RESCAN_MINUTES: '240' }).rescanMinutes, 240);
+  for (const bad of ['-1', '241', '1.5', 'soon']) {
+    assert.throws(() => loadConfig({ ...base, RESCAN_MINUTES: bad }), /RESCAN_MINUTES must be a whole number from 0 to 240/, bad);
+  }
+});
+
 test('TARGET_TEST_DIR must be a relative folder without ..', () => {
   assert.equal(loadConfig({ ...base, TARGET_TEST_DIR: './test\\unit/' }).targetTestDir, 'test/unit');
   for (const bad of ['..', '../test', 'test/../../x', '/etc', 'C:/tests', 'C:tests', '.', '/', 'a:b']) {
