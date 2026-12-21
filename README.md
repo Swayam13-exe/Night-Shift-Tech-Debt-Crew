@@ -15,6 +15,11 @@ Each role is a step of an Omega workflow, so every handoff is written to the log
 | fixer | Gives one issue to Tirion in a fresh git worktree and checks what it changed | No |
 | verifier | Runs the tests, analyses the branch, reads the quality gate, then opens the pull request | No |
 | reporter | Writes the morning report from what was recorded, with a short summary | Yes, one call per run |
+| tests_scout | Ranks source files by uncovered lines and applies the skip rules of the tests job | No |
+| tester | Gives one file to Tirion in a fresh git worktree and commits the tests it wrote | No |
+| test_verifier | Checks and runs the new tests, then opens and reviews their pull request | No |
+
+Each cycle runs the fix job first and the tests job second. `JOBS` controls which of the two run.
 
 The planner takes an issue only if all of these hold: not a security or blocker issue; effort within
 `MAX_EFFORT_MINUTES`; a source file that is not a test, generated, vendored or sensitive (auth, secrets,
@@ -44,6 +49,41 @@ or global git settings.
 
 A fix is refused if the worker changed other source files, deleted a file, removed lines from a test or added
 `NOSONAR`. If SonarQube cannot analyse the branch, the fix stays on a local `crew/*` branch for you to look at.
+
+## The tests job
+
+The tests job asks Tirion for tests of files that SonarQube reports as uncovered. It takes files with the most
+uncovered lines first and skips a file when:
+
+- it has fewer than `MIN_UNCOVERED_LINES` uncovered lines (these are only counted, not listed one by one);
+- it has more than `TEST_MAX_UNCOVERED_LINES` uncovered lines (0 means no cap);
+- it is not in the repository, is not a source code file, or is a test file (including anything under
+  `TARGET_TEST_DIR`);
+- it is generated or vendored;
+- a fix holds it, or an open pull request on the fork already changes it. If the open pull requests cannot be read,
+  the job takes nothing in that cycle;
+- the crew's test branch for it already has a pull request.
+
+Before anything is pushed, the test change must pass these checks:
+
+- it touches files only under `TARGET_TEST_DIR`, and deletes or renames nothing;
+- it is purely additive: no existing line is removed or changed;
+- it adds no `skip`, `only` or `todo` test, no empty test and no trivial assertion, and the added lines of each
+  changed file hold an assertion call;
+- it loads the file under test;
+- its added lines do not import `http`, `https`, `net`, `dns`, `tls` or `child_process`, and do not use `fetch` or
+  `XMLHttpRequest`;
+- it adds no Windows line endings and no token-shaped string.
+
+Each new or changed test file then runs alone twice with `TARGET_TEST_FILE_COMMAND`, and the full suite runs against
+the clean-base baseline. ESLint from the target repository runs on the new test files before the push.
+
+If a test file fails when run alone, does not load the file under test or fails lint, Tirion gets one repair attempt,
+provided `MAX_ATTEMPTS` still has room for it. The repaired change goes through the checks again.
+
+The pull request is opened as a draft and is marked ready only after the required checks and the quality gate pass.
+When SonarQube has no coverage for the file on the pull request, the crew also measures the new test file's coverage
+locally. That figure is informational and never decides a result. The crew never merges.
 
 ## Setup
 
@@ -80,6 +120,12 @@ To run it every night, have cron or Windows Task Scheduler call `npm start` in t
 |---|---|---|
 | `MAX_FIXES` | 5 | Verified fixes (ready pull requests) before the run stops |
 | `MAX_ATTEMPTS` | 10 | Attempts, failed and unverified ones included, before the run stops. A test file that fails alone, does not load its source or fails lint gets one repair, which counts as one more attempt |
+| `JOBS` | `fix,tests` | Which jobs run; the fix job always goes first |
+| `MAX_TEST_PRS` | 3 | Verified test pull requests before the tests job stops; 0 means none |
+| `MIN_UNCOVERED_LINES` | 10 | The tests job takes only files with at least this many uncovered lines |
+| `TEST_MAX_UNCOVERED_LINES` | 300 | The tests job skips files with more uncovered lines than this; 0 means no cap |
+| `TARGET_TEST_DIR` | `test` | The folder of the target where the tests job may add or change files |
+| `TARGET_TEST_FILE_COMMAND` | `node --test` | Runs one test file; the file's path is appended |
 | `MAX_CYCLES` | 0 | Scout-to-verify rounds; 0 means no limit |
 | `MAX_RUN_HOURS` | 8 | No new fix starts after this long |
 | `RESCAN_MINUTES` | 0 | When no job finds work, wait this long (up to 240) and scan again; 0 ends the run. Waiting cycles do not count toward `MAX_CYCLES` |
@@ -95,7 +141,8 @@ report; the next `npm start` continues it.
 
 ## What is saved
 
-Everything is in `runs/<run id>/`, which is **not** ignored by git, so you can commit it.
+Everything is in `runs/<run id>/`. `runs/` is in `.gitignore`. Evidence runs are copied unchanged into
+`evidence/<name>/` after a secret scan and committed on purpose.
 
 | File | Content |
 |---|---|
@@ -146,6 +193,14 @@ crew's secrets in their environment, but they run as you and can read files on y
 a repository you trust.
 
 If you kill the crew while Tirion is working, check that no `tirion` process is left running before you restart.
+
+## Known limits
+
+- For test-only pull requests SonarQube reports no coverage on the pull request. A passing gate there means no new
+  issues, together with green required checks. It does not show a coverage gain.
+- The `OMEGA_WORKFLOW_TOOL_JOURNAL_ABSENT` warning is expected. The crew keeps its own step store in `state.json`,
+  so finished steps are not repeated on resume.
+- Lint is skipped, not failed, when ESLint or its config is missing.
 
 ## Development
 
