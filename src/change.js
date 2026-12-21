@@ -33,6 +33,24 @@ export async function commitTests({ worktree, path, before = [] }) {
   return { committed: true, files: files.map((file) => file.path) };
 }
 
+/** Marks the commit of a repaired test change, so a resumed run never repairs it twice. */
+const REPAIR_MARK = 'Night-Crew-Repair: 1';
+
+export async function isRepaired(worktree) {
+  return (await git(worktree, ['log', '-1', '--format=%B'])).includes(REPAIR_MARK);
+}
+
+/** Folds a repair into the tests commit, so the checks still see the whole change. Only `files` may differ. */
+export async function commitRepair({ worktree, path, files, before = [] }) {
+  const changed = (await changedFiles(worktree)).filter((file) => !before.includes(file.path));
+  if (changed.length === 0) return { committed: false, reason: 'the repair changed nothing' };
+  const outside = changed.filter((file) => !files.includes(file.path));
+  if (outside.length > 0) return { committed: false, reason: `the repair changed other files: ${outside.map((file) => file.path).join(', ')}` };
+  await git(worktree, ['add', '--all', '--', ...changed.map((file) => file.path)]);
+  await git(worktree, [...AUTHOR, 'commit', '--amend', '-m', testsTitle(path), '-m', REPAIR_MARK]);
+  return { committed: true, files };
+}
+
 async function rejection(worktree, issue, files) {
   if (!files.some((file) => file.path === issue.path)) return 'the worker did not change the file with the issue';
   const outside = files.filter((file) => file.path !== issue.path && !TEST_PATH.test(file.path));

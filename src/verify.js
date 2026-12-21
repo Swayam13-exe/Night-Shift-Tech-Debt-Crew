@@ -18,9 +18,18 @@ const ERROR_LINE = /\b(?:not ok|error|failed|failure|assert\w*|expected|cannot|u
  * undefined when there is no output. Not masked here: the crew scrubs it before it is saved.
  */
 export function firstErrorLine(output) {
-  const lines = String(output ?? '').replaceAll(ANSI, '').split('\n').map((line) => line.trim()).filter(Boolean);
+  const lines = outputLines(output);
   const line = lines.find((item) => ERROR_LINE.test(item)) ?? lines[0];
   return line === undefined ? undefined : line.slice(0, 300);
+}
+
+const outputLines = (output) => String(output ?? '').replaceAll(ANSI, '').split('\n').map((line) => line.trim()).filter(Boolean);
+
+/** The output from its first error line on, at most 2000 characters: what a repair is given. Not masked here. */
+export function failureExcerpt(output) {
+  const lines = outputLines(output);
+  const from = lines.findIndex((item) => ERROR_LINE.test(item));
+  return lines.slice(Math.max(0, from)).join('\n').slice(0, 2000);
 }
 
 /**
@@ -336,7 +345,7 @@ export async function verifyTests({ testBaseline = [], worktree, config, env, ru
       const detail = firstErrorLine(`${alone.stdout}\n${alone.stderr}`);
       const extra = detail === undefined ? {} : { detail };
       if (alone.timedOut) return { ...result, reason: `${path} timed out when run alone (run ${attempt} of 2)`, ...extra };
-      if (!alone.ok) return { ...result, tests: 'failed', reason: `${path} failed when run alone (run ${attempt} of 2)`, ...extra };
+      if (!alone.ok) return { ...result, tests: 'failed', reason: `${path} failed when run alone (run ${attempt} of 2)`, ...extra, excerpt: failureExcerpt(`${alone.stdout}\n${alone.stderr}`) };
       await cleanup?.();
     }
   }

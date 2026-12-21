@@ -5,14 +5,14 @@ import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { commitFix, commitTests, testsTitle } from './change.js';
+import { commitFix, commitRepair, commitTests, isRepaired, testsTitle } from './change.js';
 import { uncoveredRanges } from './rank.js';
 import { removeDir } from './fsutil.js';
 import { authEnv, changedFiles, git, prepareWorktree, removeWorktree, restoreWorktree } from './git.js';
 import { run } from './proc.js';
 import { publishFix } from './publish.js';
 import { reviewPullRequest } from './review.js';
-import { clip, fixPrompt, runTirion, testPrompt, workerEnv } from './tirion.js';
+import { clip, fixPrompt, repairPrompt, runTirion, testPrompt, workerEnv } from './tirion.js';
 import { toolPath } from './tools.js';
 import { lintTests, localCoverage as localCoverageRun, runTests, verifyFix, verifyTests } from './verify.js';
 
@@ -104,6 +104,21 @@ export function createWorkspace({ config, sonar, github, treesDir, env = process
         return { committed: false, reason: `Tirion exited ${result.exitCode} (${result.classification ?? 'no result'}): ${clip(result.diagnostics, 500)}` };
       }
       return commitTests({ worktree: dir, path, before });
+    },
+
+    /** Gives Tirion the failed check once, on the same branch. A repair already committed is not run again. */
+    async repairTests({ path, branch, files, reason, excerpt }) {
+      const dir = await reopen(branch);
+      if (await isRepaired(dir)) return { committed: true, files };
+      const before = (await changedFiles(dir)).map((file) => file.path);
+      const result = await worker({
+        prompt: repairPrompt({ path, files, reason, excerpt, testDir: config.targetTestDir }), worktree: dir, workDir: `${dir}.work`,
+        timeoutSeconds: config.fixTimeoutSeconds, vortex, env
+      });
+      if (!result.ok) {
+        return { committed: false, reason: `Tirion exited ${result.exitCode} (${result.classification ?? 'no result'}): ${clip(result.diagnostics, 500)}` };
+      }
+      return commitRepair({ worktree: dir, path, files, before });
     },
 
     async verifyTests({ path, branch, testBaseline }) {

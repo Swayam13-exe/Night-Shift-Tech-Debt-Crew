@@ -79,7 +79,7 @@ To run it every night, have cron or Windows Task Scheduler call `npm start` in t
 | Setting | Default | Meaning |
 |---|---|---|
 | `MAX_FIXES` | 5 | Verified fixes (ready pull requests) before the run stops |
-| `MAX_ATTEMPTS` | 10 | Attempts, failed and unverified ones included, before the run stops |
+| `MAX_ATTEMPTS` | 10 | Attempts, failed and unverified ones included, before the run stops. A test file that fails alone, does not load its source or fails lint gets one repair, which counts as one more attempt |
 | `MAX_CYCLES` | 0 | Scout-to-verify rounds; 0 means no limit |
 | `MAX_RUN_HOURS` | 8 | No new fix starts after this long |
 | `RESCAN_MINUTES` | 0 | When no job finds work, wait this long (up to 240) and scan again; 0 ends the run. Waiting cycles do not count toward `MAX_CYCLES` |

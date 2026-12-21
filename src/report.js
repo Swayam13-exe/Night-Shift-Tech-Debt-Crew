@@ -157,7 +157,7 @@ export function renderReport(facts, summary) {
     ...section('Unverified (tests or gate did not run; not counted as fixes)', facts.unverified.map((item) => `- unverified: ${item.rule} in ${item.path}: ${item.reason} (tests ${item.tests}, gate ${item.gate})`)),
     ...section('Failed', facts.failed.map((item) => `${line(item)}: ${item.reason} (tests ${item.tests}, gate ${item.gate}${closed(item)})`)),
     ...section('Tests added', facts.testsAdded.map((item) => `- ${item.path}: ${item.url} (${coverageSummary(item.path, item.coverage)}${item.local ? `; ${localSummary(item.path, item.local)}` : ''})`)),
-    ...section('Test attempts that did not pass', facts.testsNotAdded.map((item) => `- ${item.status}: tests for ${item.path}: ${item.reason}${item.detail ? `; first error: ${item.detail}` : ''}${item.local ? `; ${localSummary(item.path, item.local)}` : ''}${item.url ? ` (${item.url})` : ''}${item.closed ? '; pull request closed' : ''}`)),
+    ...section('Test attempts that did not pass', facts.testsNotAdded.map((item) => `- ${item.repaired && item.status === 'failed' ? 'failed after one repair' : item.status}: tests for ${item.path}: ${item.reason}${item.detail ? `; first error: ${item.detail}` : ''}${item.local ? `; ${localSummary(item.path, item.local)}` : ''}${item.url ? ` (${item.url})` : ''}${item.closed ? '; pull request closed' : ''}`)),
     ...section('Quality gate', gateLines(facts)),
     ...section('Needs your approval', approval),
     ...section('Skipped', [...skippedLines(facts.skipped), ...(facts.fewLines > 0 ? [`- too few uncovered lines: ${facts.fewLines} files`] : [])]),

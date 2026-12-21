@@ -13,6 +13,8 @@ import { FIX_RUNNING, HELD_BY_FIX, HELD_BY_PULL_REQUEST, claimsDecision, collect
 import { selectSafe, selectTestTargets, testBranchFor } from './select.js';
 
 const BATCH = 40;
+// Test failures that one repair may fix. All happen before anything is pushed; full suite and PR check failures are left.
+const REPAIRABLE = [/^[\w./-]+ failed when run alone \(run [12] of 2\)$/, /^the new tests do not load /, /^lint failed: /];
 // A wait sleeps in short steps, so a clock that jumps (a laptop that slept) is noticed soon.
 const WAIT_STEP_MS = 60_000;
 
@@ -53,7 +55,9 @@ export async function runCrew({ config, run, journal, provider, gate, sonar, git
   // tdone: steps belong to the tests job. They never count as fixes, but they do count as attempts.
   const tdoneKeys = () => Object.keys(state.steps).filter((key) => key.startsWith('tdone:'));
   const testPrs = () => tdoneKeys().filter((key) => state.steps[key].status === 'pull_request').length;
-  const attempts = () => [...doneKeys(), ...tdoneKeys()].filter((key) => state.steps[key].status !== 'skipped').length;
+  // A repair of a test file is one more attempt, counted from the moment it is decided.
+  const repairs = () => Object.keys(state.steps).filter((key) => key.startsWith('repair-failure:')).length;
+  const attempts = () => [...doneKeys(), ...tdoneKeys()].filter((key) => state.steps[key].status !== 'skipped').length + repairs();
   const order = ['fix', 'tests'].filter((job) => (config.jobs ?? ['fix']).includes(job));
   const fixOnly = order.length === 1 && order[0] === 'fix';
   const fixLimit = () => (fixes() >= config.maxFixes ? `the limit of ${config.maxFixes} verified fixes was reached` : undefined);
@@ -288,24 +292,52 @@ export async function runCrew({ config, run, journal, provider, gate, sonar, git
     return state.steps[name];
   }
 
+  /**
+   * Verifies the committed tests, with at most one repair. The first failure is saved before Tirion is
+   * asked, so a resumed run goes on with the same repair instead of starting another.
+   */
+  async function verifyWithRepair(file, key, branch) {
+    const verify = () => workspace.verifyTests({ path: file.path, branch, testBaseline: state.steps['baseline:tests']?.failing });
+    const failure = `repair-failure:${key}`;
+    if (!had(failure)) {
+      const first = await verify();
+      // This attempt is not counted yet, so there must be room for it and for the repair.
+      const room = !(config.maxAttempts > 0) || attempts() + 1 < config.maxAttempts;
+      if (first.passed || !room || !workspace.repairTests || !REPAIRABLE.some((shape) => shape.test(first.reason))) return { verification: first };
+      await run.step(failure, () => ({ reason: scrub(first.reason), excerpt: scrub(first.excerpt ?? first.detail ?? '') }));
+    }
+    const failed = (reason) => ({ passed: false, rejected: true, tests: 'not run', gate: 'not run', reason });
+    const repair = await run.step(`repair:${key}`, async () => {
+      journal.record('tester', 'repair', `Test job: one repair of the tests for ${file.path}: ${state.steps[failure].reason}`);
+      const { files } = state.steps[`tests:${key}`];
+      return workspace.repairTests({ path: file.path, branch, files, ...state.steps[failure] })
+        .catch((error) => ({ committed: false, reason: scrub(error.message) }));
+    });
+    if (!repair.committed) return { repaired: true, verification: failed(repair.reason) };
+    const second = await verify().catch((error) => failed(error.message));
+    // Whatever stops a repaired change, it is a failed attempt.
+    return { repaired: true, verification: second.passed ? second : { ...second, rejected: true } };
+  }
+
   async function judgeTests(file, key, branch) {
     const written = state.steps[`tests:${key}`];
     if (!written.committed) return { status: 'failed', reason: written.reason, tests: 'not run', gate: 'not run', branch };
-    const verification = await workspace.verifyTests({ path: file.path, branch, testBaseline: state.steps['baseline:tests']?.failing });
+    const { verification, repaired } = await verifyWithRepair(file, key, branch);
+    const mark = repaired ? { repaired: true } : {};
     const { tests, gate: qualityGate, reason } = verification;
     const detail = verification.detail === undefined ? {} : { detail: verification.detail };
-    if (verification.rejected) return { status: 'failed', reason, tests, gate: qualityGate, branch };
+    if (verification.rejected) return { status: 'failed', reason, tests, gate: qualityGate, branch, ...detail, ...mark };
     if (!verification.passed) return { status: tests === 'failed' ? 'failed' : 'unverified', reason, tests, gate: qualityGate, branch, ...detail };
     let outcome;
     try {
       outcome = await workspace.publishTests({ path: file.path, verification, branch });
     } catch (error) {
-      return { status: 'unverified', reason: `tests passed locally, but the pull request could not be reviewed: ${error.message}`, tests, gate: qualityGate, branch };
+      return { status: 'unverified', reason: `tests passed locally, but the pull request could not be reviewed: ${error.message}`, tests, gate: qualityGate, branch, ...mark };
     }
     if (outcome.status === 'pull_request' && (outcome.tests !== 'passed' || outcome.gate !== 'OK')) {
-      return { ...outcome, status: 'unverified', reason: 'the tests or the quality gate did not run', branch };
+      return { ...outcome, status: 'unverified', reason: 'the tests or the quality gate did not run', branch, ...mark };
     }
-    return { ...outcome, branch };
+    return { ...outcome, branch, ...mark };
   }
 
   async function handleTest(file, key, branch) {

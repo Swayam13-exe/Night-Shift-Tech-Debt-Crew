@@ -100,6 +100,37 @@ test('a lint error in the new test files rejects the tests before anything is pu
   assert.equal(asked, 0, 'lint is not run when the tests already failed');
 });
 
+test('a repair is folded into the tests commit, may touch only the test files, and runs once', async () => {
+  const prompts = [];
+  let write = (dir) => {
+    mkdirSync(join(dir, 'test'), { recursive: true });
+    writeFileSync(join(dir, 'test', 'a.test.js'), 'broken\n');
+  };
+  const { workspace, seen } = await setup({
+    config: { targetTestDir: 'test' },
+    sonar: { lineHits: async () => '' },
+    worker: async (options) => { seen.worker = options; prompts.push(options.prompt); write(options.worktree); return { ok: true }; }
+  });
+  const written = await workspace.writeTests({ path: 'src/a.js', branch });
+  const repair = () => workspace.repairTests({ path: 'src/a.js', branch, files: written.files, reason: 'r', excerpt: 'e' });
+
+  write = (dir) => writeFileSync(join(dir, 'src', 'a.js'), 'changed\n');
+  assert.match((await repair()).reason, /changed other files: src\/a\.js/);
+  write = () => {};
+  assert.equal((await repair()).reason, 'the repair changed nothing');
+
+  write = (dir) => writeFileSync(join(dir, 'test', 'a.test.js'), 'fixed\n');
+  assert.deepEqual(await repair(), { committed: true, files: ['test/a.test.js'] });
+  const dir = seen.worker.worktree;
+  assert.equal(await git(dir, ['rev-list', '--count', 'origin/main..HEAD']), '1\n');
+  assert.equal(await git(dir, ['show', 'HEAD:test/a.test.js']), 'fixed\n');
+  assert.equal(await git(dir, ['show', 'HEAD:src/a.js']), 'unused\nkept\n');
+
+  const asked = prompts.length;
+  assert.equal((await repair()).committed, true);
+  assert.equal(prompts.length, asked, 'a committed repair is not run again');
+});
+
 test('reports a failed worker or setup instead of committing', async () => {
   const failed = await setup({ worker: async () => ({ ok: false, exitCode: 1, classification: null, diagnostics: 'needs approval' }) });
   assert.match((await failed.workspace.fix({ issue, branch })).reason, /Tirion exited 1 \(no result\): needs approval/);
