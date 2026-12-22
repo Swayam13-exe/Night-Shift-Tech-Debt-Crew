@@ -6,14 +6,14 @@
 </p>
 
 <p align="center">
-  <a href="https://sonarcloud.io/summary/new_code?id=swayam13-exe_Night-Shift-Tech-Debt-Crew"><img alt="Quality Gate Status" src="https://sonarcloud.io/api/project_badges/measure?project=swayam13-exe_Night-Shift-Tech-Debt-Crew&metric=alert_status"></a>
+  <a href="https://sonarcloud.io/summary/new_code?id=Swayam13-exe_Night-Shift-Tech-Debt-Crew"><img alt="Quality Gate Status" src="https://sonarcloud.io/api/project_badges/measure?project=Swayam13-exe_Night-Shift-Tech-Debt-Crew&metric=alert_status"></a>
   <img alt="Node 22.18 or later" src="https://img.shields.io/badge/node-%3E%3D22.18-339933?logo=node.js&logoColor=white">
   <img alt="Built with Tirion" src="https://img.shields.io/badge/built%20with-Tirion-6d28d9">
   <img alt="Agents on Omega" src="https://img.shields.io/badge/agents-Omega-1d4ed8">
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-blue"></a>
 </p>
 
-<p align="center"><b>Demo video (3 minutes):</b> <a href="https://YOUR-VIDEO-LINK">https://YOUR-VIDEO-LINK</a></p>
+<p align="center"><b>Demo video (3 minutes):</b> <a href="THE-REAL-VIDEO-URL">THE-REAL-VIDEO-URL</a></p>
 
 Built for the WeMakeDevs x Sonar x Future AGI **Night Shift** hackathon. Every dev team has jobs nobody wants:
 small static-analysis findings, and files with no tests. This crew picks those up overnight, one at a time, and
