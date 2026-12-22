@@ -2,7 +2,7 @@
 
 A crew of [Omega](https://github.com/future-agi/omega) agents that fixes small, safe SonarQube Cloud issues
 overnight. Each fix is made by a headless `tirion --prompt` worker, and a pull request is opened only when the
-tests and the SonarQube quality gate pass on the fix branch. The crew never merges anything.
+tests and the SonarQube quality gate pass on the fix branch. The crew also writes tests for uncovered files. The crew never merges anything.
 
 ## The agents
 
@@ -70,7 +70,7 @@ Before anything is pushed, the test change must pass these checks:
 - it is purely additive: no existing line is removed or changed;
 - it adds no `skip`, `only` or `todo` test, no empty test and no trivial assertion, and the added lines of each
   changed file hold an assertion call;
-- it loads the file under test;
+- it loads the file under test (this check reads the whole changed test file, not only its added lines);
 - its added lines do not import `http`, `https`, `net`, `dns`, `tls` or `child_process`, and do not use `fetch` or
   `XMLHttpRequest`;
 - it adds no Windows line endings and no token-shaped string.
@@ -128,7 +128,7 @@ To run it every night, have cron or Windows Task Scheduler call `npm start` in t
 | `TARGET_TEST_FILE_COMMAND` | `node --test` | Runs one test file; the file's path is appended |
 | `OMEGA_JOURNAL` | `on` | `on` or `off`: whether Omega's tool journal is written to `omega-journal.sqlite` in the run folder |
 | `MAX_CYCLES` | 0 | Scout-to-verify rounds; 0 means no limit |
-| `MAX_RUN_HOURS` | 8 | No new fix starts after this long |
+| `MAX_RUN_HOURS` | 8 | The run ends after this long, counted from the latest start |
 | `RESCAN_MINUTES` | 0 | When no job finds work, wait this long (up to 240) and scan again; 0 ends the run. Waiting cycles do not count toward `MAX_CYCLES` |
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | The model, changeable without code changes |
 | `GEMINI_RPM` / `GEMINI_RPD` | 12 / 500 | Pacing per minute and hard daily budget |
@@ -152,7 +152,9 @@ Everything is in `runs/<run id>/`. `runs/` is in `.gitignore`. Evidence runs are
 | `log.jsonl` | One line per step, append-only |
 | `timeline.md` | The same steps for people, append-only |
 | `state.json` | Progress, replaced in one rename after every step |
-| `report.md` | What was fixed, failed, skipped, whether the gate passed, and what needs you |
+| `report.md` | What was fixed, failed, skipped, whether the gate passed, and what needs you. Its Interruptions section lists every resume found in `log.jsonl` |
+| `children.json` | The processes the crew started; on restart it ends only those |
+| `omega-journal.sqlite` | Omega's tool journal (see `OMEGA_JOURNAL`) |
 
 After a crash or kill, `npm start` resumes the newest unfinished run. Finished steps are not repeated; the step
 that was interrupted runs again from a clean worktree. Known tokens are masked in the log and the report.
@@ -198,6 +200,18 @@ crew's secrets in their environment, but they run as you and can read files on y
 a repository you trust.
 
 If you kill the crew while Tirion is working, check that no `tirion` process is left running before you restart.
+The crew records the processes it starts in `children.json` and, on restart, ends only those.
+
+## Pull the plug yourself
+
+1. Run `npm start`.
+2. Wait until `timeline.md` shows "Handing tests for ... to Tirion".
+3. Stop the crew by the exact PID in `runs\crew.pid.lock`, never by process name.
+4. Check that no `tirion` process is left.
+5. Run `npm start` again.
+
+Expect a "Resuming run ... (N steps already saved)" line and "already done, skipped (resumed)" lines.
+`children.json` lists the processes the crew started, and the restart ends only those.
 
 ## Known limits
 
@@ -206,6 +220,7 @@ If you kill the crew while Tirion is working, check that no `tirion` process is 
 - Omega's tool journal is written to `omega-journal.sqlite` in the run folder. With `OMEGA_JOURNAL=off`, or if it
   cannot be opened, the run goes on without it and the `OMEGA_WORKFLOW_TOOL_JOURNAL_ABSENT` warning is expected.
   Either way the crew's own step store in `state.json` keeps finished steps from being repeated.
+- The Omega journal is a record; recovery comes from the crew's own `state.json`.
 - Lint is skipped, not failed, when ESLint or its config is missing.
 
 ## Development
