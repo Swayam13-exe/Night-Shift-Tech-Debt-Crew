@@ -155,6 +155,25 @@ test('rejects tests that do not load the source file', () => {
   assert.equal(two, undefined);
 });
 
+test('the load check reads the whole resulting file, not only the added lines', () => {
+  const added = ['', 'test("more", () => { assert.equal(f(), 4); });'];
+  const existing = 'const assert = require("node:assert/strict");\nconst f = require("../lib/a");\ntest("old", () => {});';
+  const verdict = (status, content) => checkTestChange({
+    entries: [entry(status, 'test/a.test.js')], diff: diffOf('test/a.test.js', added), testDir, sourcePath: 'lib/a.js',
+    readContent: () => content
+  });
+  // An existing file that already imports the target, plus added tests, passes.
+  assert.equal(verdict('M', `${existing}\n${added.join('\n')}`), undefined);
+  // A changed file that never loads the target still fails.
+  assert.equal(verdict('M', `const f = require("../lib/other");\n${added.join('\n')}`), 'the new tests do not load lib/a.js');
+  // A new file without the import still fails.
+  assert.equal(verdict('A', added.join('\n')), 'the new tests do not load lib/a.js');
+  // Other rules still read only added lines: an existing import does not excuse a missing assertion.
+  assert.match(checkTestChange({
+    entries: [entry('M', 'test/a.test.js')], diff: diffOf('test/a.test.js', ['const x = 1;']), testDir, sourcePath: 'lib/a.js', readContent: () => existing
+  }), /hold no assertion call/);
+});
+
 test('rejects network and process use in added lines, naming the line', () => {
   const bad = (line) => check([entry('A', 'test/a.test.js')], diffOf('test/a.test.js', [...GOOD.split('\n'), line]));
   const sources = [

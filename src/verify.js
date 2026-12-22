@@ -257,9 +257,10 @@ function entryProblem({ status, oldMode, newMode, paths }, testDir) {
 
 /**
  * The first reason a tests change may not be pushed, or undefined. `entries` come from
- * parseRaw, `diff` is the unified=0 diff of the same change. Content rules read only the added lines.
+ * parseRaw, `diff` is the unified=0 diff of the same change. Content rules read only the added lines;
+ * only the load check reads the whole resulting file, through `readContent(path)` (added lines when absent).
  */
-export function checkTestChange({ entries, diff, testDir, sourcePath, packageName }) {
+export function checkTestChange({ entries, diff, testDir, sourcePath, packageName, readContent }) {
   if (entries.length === 0) return 'the worker changed nothing';
   for (const entry of entries) {
     const problem = entryProblem(entry, testDir);
@@ -281,7 +282,11 @@ export function checkTestChange({ entries, diff, testDir, sourcePath, packageNam
     if (!ASSERTION.test(text)) return `the added lines of ${path} hold no assertion call`;
   }
   if (sourcePath !== undefined) {
-    const loads = entries.some(({ paths: [path] }) => loadsSource((files.get(path) ?? {}).added ?? [], path, sourcePath, packageName));
+    const loads = entries.some(({ paths: [path] }) => {
+      const whole = readContent?.(path);
+      const lines = typeof whole === 'string' ? whole.split('\n') : (files.get(path) ?? {}).added ?? [];
+      return loadsSource(lines, path, sourcePath, packageName);
+    });
     if (!loads) return `the new tests do not load ${sourcePath}`;
   }
   return undefined;
@@ -333,7 +338,14 @@ export async function verifyTests({ testBaseline = [], worktree, config, env, ru
   } catch {
     packageName = undefined; // no package name to accept
   }
-  const problem = checkTestChange({ entries, diff, testDir: config.targetTestDir, sourcePath, packageName });
+  const readContent = (file) => {
+    try {
+      return readFileSync(join(worktree, file), 'utf8');
+    } catch {
+      return undefined;
+    }
+  };
+  const problem = checkTestChange({ entries, diff, testDir: config.targetTestDir, sourcePath, packageName, readContent });
   if (problem) return reject(problem);
 
   const options = { cwd: worktree, env: { ...env, ...config.targetTestEnv }, shell: true, timeoutMs: config.fixTimeoutSeconds * 1000 };
