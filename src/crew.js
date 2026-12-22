@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { SqliteOmegaDurableTaskJournalStore, agent, agentStep, createOmega, defineWorkflow, inputStep, outputStep, tool, toolStep } from '@future-agi/omega-core';
 import { rankCoverage, rankIssues } from './rank.js';
-import { FIX_RUNNING, HELD_BY_FIX, HELD_BY_PULL_REQUEST, claimsDecision, collectFacts, renderReport, templateSummary } from './report.js';
+import { FIX_RUNNING, HELD_BY_FIX, HELD_BY_PULL_REQUEST, claimsDecision, collectFacts, readInterruptions, renderReport, templateSummary } from './report.js';
 import { selectSafe, selectTestTargets, testBranchFor } from './select.js';
 
 const BATCH = 40;
@@ -460,7 +460,7 @@ export async function runCrew({ config, run, journal, provider, gate, sonar, git
     journal.record('crew', 'baseline', `Clean base has ${baseline.failing.length} failing tests, which a fix may not add to`);
   }
 
-  const factsFor = (stopReason, extra = {}) => collectFacts(state, { stopReason, geminiRequests: gate.usage().count, fixes: fixes(), attempts: attempts(), testPrs: testPrs(), ...extra });
+  const factsFor = (stopReason, extra = {}) => collectFacts(state, { stopReason, geminiRequests: gate.usage().count, fixes: fixes(), attempts: attempts(), testPrs: testPrs(), interruptions: readInterruptions(journal.logFile), ...extra });
   const reportPath = join(run.dir, 'report.md');
   const writeReport = (facts, summary) => writeFileSync(reportPath, scrub(renderReport(facts, summary)));
 
@@ -525,7 +525,7 @@ export async function runCrew({ config, run, journal, provider, gate, sonar, git
     if (!gate.exhausted) {
       try {
         // Without the request count: it is not final until this request has been sent.
-        const summary = await ask('report', 'reporter', REPORTER, renderReport({ ...facts, geminiRequests: undefined }));
+        const summary = await ask('report', 'reporter', REPORTER, renderReport({ ...facts, geminiRequests: undefined, interruptions: undefined }));
         if (claimsDecision(summary)) {
           journal.record('reporter', 'summary_rejected', 'Gemini summary rejected: it claims something was merged, approved or reviewed; the fixed summary is used');
           save(templateSummary(facts));

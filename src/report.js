@@ -1,5 +1,6 @@
 // The morning report, built only from what the run recorded.
 
+import { readFileSync } from 'node:fs';
 import { coverageSummary, localSummary } from './review.js';
 
 function steps(state, prefix) {
@@ -139,6 +140,44 @@ function skippedLines(skipped) {
   });
 }
 
+/**
+ * Every "resume" event of the run log, with the time of the line before it. Returns undefined when the log
+ * cannot be read, so the report then has no Interruptions section.
+ */
+export function readInterruptions(logFile) {
+  let text;
+  try {
+    text = readFileSync(logFile, 'utf8');
+  } catch {
+    return undefined;
+  }
+  const found = [];
+  let previous;
+  let beforeTools;
+  for (const raw of text.split('\n')) {
+    let entry;
+    try {
+      entry = JSON.parse(raw);
+    } catch {
+      continue;
+    }
+    if (entry === null || typeof entry !== 'object') continue;
+    if (entry.event === 'resume') {
+      const saved = /\((\d+) steps already saved\)/.exec(String(entry.message ?? ''));
+      found.push({ time: entry.time, steps: saved ? Number(saved[1]) : undefined, stoppedAt: beforeTools });
+      beforeTools = undefined;
+    }
+    if (entry.event === 'tools') beforeTools = previous;
+    if (entry.time !== undefined) previous = entry.time;
+  }
+  return found;
+}
+
+function interruptionLines(items) {
+  if (items.length === 0) return ['None: the run was not interrupted.'];
+  return items.map((item) => `- ${item.stoppedAt ? `last activity at ${item.stoppedAt} (UTC), ` : ''}resumed at ${item.time} (UTC) with ${item.steps ?? 'an unknown number of'} saved steps`);
+}
+
 export function renderReport(facts, summary) {
   const line = (item) => `- ${item.rule} in ${item.path}`;
   const approval = [
@@ -159,6 +198,7 @@ export function renderReport(facts, summary) {
     ...section('Tests added', facts.testsAdded.map((item) => `- ${item.path}: ${item.url} (${coverageSummary(item.path, item.coverage)}${item.local ? `; ${localSummary(item.path, item.local)}` : ''})`)),
     ...section('Test attempts that did not pass', facts.testsNotAdded.map((item) => `- ${item.repaired && item.status === 'failed' ? 'failed after one repair' : item.status}: tests for ${item.path}: ${item.reason}${item.detail ? `; first error: ${item.detail}` : ''}${item.local ? `; ${localSummary(item.path, item.local)}` : ''}${item.url ? ` (${item.url})` : ''}${item.closed ? '; pull request closed' : ''}`)),
     ...section('Quality gate', gateLines(facts)),
+    ...(facts.interruptions === undefined ? [] : section('Interruptions', interruptionLines(facts.interruptions))),
     ...section('Needs your approval', approval),
     ...section('Skipped', [...skippedLines(facts.skipped), ...(facts.fewLines > 0 ? [`- too few uncovered lines: ${facts.fewLines} files`] : [])]),
     ...section('Approved but not attempted', facts.waiting.map(line))
