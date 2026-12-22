@@ -1,0 +1,68 @@
+- 2026-12-20T18:58:36.494Z **crew**: Using git at C:\Program Files\Git\cmd\git.exe and tirion at C:\Users\Swayam\AppData\Local\Programs\tirion\tirion.exe
+- 2026-12-20T18:58:36.498Z **crew**: Starting run 2026-12-20T18-58-36-492Z
+- 2026-12-20T18:58:50.109Z **crew**: Removed the work folders of earlier runs
+- 2026-12-20T19:00:15.432Z **crew**: Clean base has 3 failing tests, which a fix may not add to
+- 2026-12-20T19:00:20.297Z **planner**: Skipped lib/prepare_release.js (tests job): too many uncovered lines (735, cap 300)
+- 2026-12-20T19:00:20.298Z **planner**: Skipped lib/landing_session.js (tests job): too many uncovered lines (494, cap 300)
+- 2026-12-20T19:00:20.299Z **planner**: Skipped lib/promote_release.js (tests job): too many uncovered lines (435, cap 300)
+- 2026-12-20T19:00:20.304Z **planner**: Skipped lib/update_security_release.js (tests job): too many uncovered lines (374, cap 300)
+- 2026-12-20T19:00:20.305Z **planner**: Skipped bin/ncu-ci.js (tests job): too many uncovered lines (347, cap 300)
+- 2026-12-20T19:00:20.306Z **planner**: Skipped lib/prepare_security.js (tests job): too many uncovered lines (310, cap 300)
+- 2026-12-20T19:00:20.307Z **planner**: Skipped lib/security_blog.js (tests job): an open pull request already changes this file
+- 2026-12-20T19:00:20.308Z **planner**: Skipped lib/ci/ci_type_parser.js (tests job): an open pull request already changes this file
+- 2026-12-20T19:00:20.310Z **tests**: Tests job: 40 files selected, 8 skipped, 38 below 10 uncovered lines
+- 2026-12-20T19:00:20.312Z **tests_scout**: tests-discover-1: step succeeded
+- 2026-12-20T19:00:20.639Z **tester**: Handing tests for lib/request.js (280 uncovered lines) to Tirion
+- 2026-12-20T19:01:05.011Z **crew**: Using git at C:\Program Files\Git\cmd\git.exe and tirion at C:\Users\Swayam\AppData\Local\Programs\tirion\tirion.exe
+- 2026-12-20T19:01:05.015Z **crew**: 1 recorded process(es) had already ended
+- 2026-12-20T19:01:05.018Z **crew**: Resuming run 2026-12-20T18-58-36-492Z (2 steps already saved)
+- 2026-12-20T19:01:07.084Z **crew**: Removed the work folders of earlier runs
+- 2026-12-20T19:01:07.085Z **crew**: Test baseline already done, skipped (resumed)
+- 2026-12-20T19:01:07.101Z **tests**: Cycle 1: tests scout already done, skipped (resumed)
+- 2026-12-20T19:01:07.104Z **tests_scout**: tests-discover-1: step succeeded
+- 2026-12-20T19:01:07.549Z **tester**: Handing tests for lib/request.js (280 uncovered lines) to Tirion
+- 2026-12-20T19:01:47.665Z **tester**: Test job: committed tests on crew/tests-41e80259
+- 2026-12-20T19:01:47.864Z **test_verifier**: Test job: lib/request.js: tests not run, gate not run. the new tests do not load lib/request.js
+- 2026-12-20T19:01:47.866Z **tester**: tests-41e80259: step succeeded
+- 2026-12-20T19:01:47.868Z **test_verifier**: tests-41e80259: step succeeded
+- 2026-12-20T19:01:48.248Z **tester**: Handing tests for lib/session.js (270 uncovered lines) to Tirion
+- 2026-12-20T19:02:14.985Z **crew**: Using git at C:\Program Files\Git\cmd\git.exe and tirion at C:\Users\Swayam\AppData\Local\Programs\tirion\tirion.exe
+- 2026-12-20T19:02:14.988Z **crew**: 1 recorded process(es) had already ended
+- 2026-12-20T19:02:14.993Z **crew**: Resuming run 2026-12-20T18-58-36-492Z (4 steps already saved)
+- 2026-12-20T19:02:19.020Z **crew**: Removed the work folders of earlier runs
+- 2026-12-20T19:02:19.022Z **crew**: Test baseline already done, skipped (resumed)
+- 2026-12-20T19:02:19.040Z **tests**: Cycle 1: tests scout already done, skipped (resumed)
+- 2026-12-20T19:02:19.043Z **tests_scout**: tests-discover-1: step succeeded
+- 2026-12-20T19:02:19.044Z **crew**: 1 test file(s) already finished in cycle 1, skipped (resumed)
+- 2026-12-20T19:02:21.270Z **tester**: Handing tests for lib/session.js (270 uncovered lines) to Tirion
+- 2026-12-20T19:03:13.387Z **tester**: Test job: committed tests on crew/tests-dcc5d118
+- 2026-12-20T19:03:13.753Z **test_verifier**: Test job: lib/session.js: tests failed, gate not run. test/unit/session.test.js failed when run alone (run 1 of 2)
+- 2026-12-20T19:03:13.754Z **tester**: tests-dcc5d118: step succeeded
+- 2026-12-20T19:03:13.756Z **test_verifier**: tests-dcc5d118: step succeeded
+- 2026-12-20T19:03:14.147Z **tester**: Handing tests for components/git/security.js (181 uncovered lines) to Tirion
+- 2026-12-20T19:03:50.220Z **tester**: Test job: committed tests on crew/tests-09bc35e6
+- 2026-12-20T19:03:50.863Z **test_verifier**: Test job: components/git/security.js: tests failed, gate not run. test/unit/security_command.test.js failed when run alone (run 1 of 2)
+- 2026-12-20T19:03:50.864Z **tester**: tests-09bc35e6: step succeeded
+- 2026-12-20T19:03:50.865Z **test_verifier**: tests-09bc35e6: step succeeded
+- 2026-12-20T19:03:51.230Z **tester**: Handing tests for lib/security-release/security-release.js (170 uncovered lines) to Tirion
+- 2026-12-20T19:04:27.474Z **tester**: Test job: committed tests on crew/tests-beadb4c7
+- 2026-12-20T19:06:30.971Z **test_verifier**: Test job: lib/security-release/security-release.js: tests passed, gate not run. https://github.com/Swayam13-exe/node-core-utils/pull/8
+- 2026-12-20T19:06:30.973Z **tester**: tests-beadb4c7: step succeeded
+- 2026-12-20T19:06:30.975Z **test_verifier**: tests-beadb4c7: step succeeded
+- 2026-12-20T19:06:31.302Z **tester**: Handing tests for lib/backport_session.js (128 uncovered lines) to Tirion
+- 2026-12-20T19:07:16.655Z **tester**: Test job: committed tests on crew/tests-e6c35cde
+- 2026-12-20T19:07:51.333Z **crew**: Using git at C:\Program Files\Git\cmd\git.exe and tirion at C:\Users\Swayam\AppData\Local\Programs\tirion\tirion.exe
+- 2026-12-20T19:07:51.336Z **crew**: 1 recorded process(es) had already ended
+- 2026-12-20T19:07:51.340Z **crew**: Resuming run 2026-12-20T18-58-36-492Z (11 steps already saved)
+- 2026-12-20T19:07:59.469Z **crew**: Removed the work folders of earlier runs
+- 2026-12-20T19:07:59.470Z **crew**: Test baseline already done, skipped (resumed)
+- 2026-12-20T19:07:59.486Z **tests**: Cycle 1: tests scout already done, skipped (resumed)
+- 2026-12-20T19:07:59.489Z **tests_scout**: tests-discover-1: step succeeded
+- 2026-12-20T19:07:59.490Z **crew**: 4 test file(s) already finished in cycle 1, skipped (resumed)
+- 2026-12-20T19:07:59.493Z **tester**: Test job: tests for lib/backport_session.js (e6c35cde) already done, skipped (resumed)
+- 2026-12-20T19:12:53.097Z **test_verifier**: Test job: lib/backport_session.js: tests passed, gate OK. https://github.com/Swayam13-exe/node-core-utils/pull/9
+- 2026-12-20T19:12:53.100Z **tester**: tests-e6c35cde: step succeeded
+- 2026-12-20T19:12:53.102Z **test_verifier**: tests-e6c35cde: step succeeded
+- 2026-12-20T19:12:53.104Z **crew**: Run finished: the limit of 1 verified test pull requests was reached
+- 2026-12-20T19:12:56.366Z **reporter**: report: step succeeded
+- 2026-12-20T19:12:56.367Z **reporter**: Wrote C:\Hackathons\Night-Shift-Tech-Debt-Crew\runs\2026-12-20T18-58-36-492Z\report.md

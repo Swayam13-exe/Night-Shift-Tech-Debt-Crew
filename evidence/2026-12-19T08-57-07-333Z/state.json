@@ -1,0 +1,782 @@
+{
+  "runId": "2026-12-19T08-57-07-333Z",
+  "startedAt": "2026-12-19T08:57:07.333Z",
+  "status": "finished",
+  "steps": {
+    "baseline:tests": {
+      "failing": [
+        "auth",
+        "prints an error message if it can't generate a token",
+        "test/unit"
+      ]
+    },
+    "scout:1": [
+      {
+        "key": "AaKIGEBmXthv7QmzzZCi",
+        "rule": "javascript:S930",
+        "type": "BUG",
+        "severity": "CRITICAL",
+        "path": "lib/update-v8/backport.js",
+        "line": 46,
+        "message": "This function expects no arguments, but 1 was provided.",
+        "minutes": 10,
+        "security": false
+      },
+      {
+        "key": "AaKIGEEfXthv7QmzzZCv",
+        "rule": "javascript:S2871",
+        "type": "BUG",
+        "severity": "CRITICAL",
+        "path": "lib/ci/failure_aggregator.js",
+        "line": 52,
+        "message": "Provide a compare function that depends on \"String.localeCompare\", to reliably sort elements alphabetically.",
+        "minutes": 10,
+        "security": false
+      },
+      {
+        "key": "AaKIGEGuXthv7QmzzZDE",
+        "rule": "javascript:S930",
+        "type": "BUG",
+        "severity": "CRITICAL",
+        "path": "components/git/security.js",
+        "line": 144,
+        "message": "This function expects 1 argument, but 2 were provided.",
+        "minutes": 10,
+        "security": false
+      },
+      {
+        "key": "AaKIGEGuXthv7QmzzZDF",
+        "rule": "javascript:S930",
+        "type": "BUG",
+        "severity": "CRITICAL",
+        "path": "components/git/security.js",
+        "line": 146,
+        "message": "This function expects 1 argument, but 2 were provided.",
+        "minutes": 10,
+        "security": false
+      },
+      {
+        "key": "AaKIGEGuXthv7QmzzZDG",
+        "rule": "javascript:S930",
+        "type": "BUG",
+        "severity": "CRITICAL",
+        "path": "components/git/security.js",
+        "line": 148,
+        "message": "This function expects 1 argument, but 2 were provided.",
+        "minutes": 10,
+        "security": false
+      },
+      {
+        "key": "AaKIGEGuXthv7QmzzZDH",
+        "rule": "javascript:S930",
+        "type": "BUG",
+        "severity": "CRITICAL",
+        "path": "components/git/security.js",
+        "line": 158,
+        "message": "This function expects 1 argument, but 2 were provided.",
+        "minutes": 10,
+        "security": false
+      },
+      {
+        "key": "AaKIGEGuXthv7QmzzZDI",
+        "rule": "javascript:S930",
+        "type": "BUG",
+        "severity": "CRITICAL",
+        "path": "components/git/security.js",
+        "line": 160,
+        "message": "This function expects 1 argument, but 2 were provided.",
+        "minutes": 10,
+        "security": false
+      },
+      {
+        "key": "AaKIGEGuXthv7QmzzZDJ",
+        "rule": "javascript:S930",
+        "type": "BUG",
+        "severity": "CRITICAL",
+        "path": "components/git/security.js",
+        "line": 164,
+        "message": "This function expects 1 argument, but 2 were provided.",
+        "minutes": 10,
+        "security": false
+      },
+      {
+        "key": "AaKIRefZc3g5xRSEjH38",
+        "rule": "javascript:S2871",
+        "type": "BUG",
+        "severity": "CRITICAL",
+        "path": "lib/update-v8/updateCrates.js",
+        "line": 211,
+        "message": "Provide a compare function that depends on \"String.localeCompare\", to reliably sort elements alphabetically.",
+        "minutes": 10,
+        "security": false
+      },
+      {
+        "key": "AaKIGEFIXthv7QmzzZC5",
+        "rule": "javascript:S3403",
+        "type": "BUG",
+        "severity": "MAJOR",
+        "path": "lib/run.js",
+        "line": 68,
+        "message": "Remove this \"===\" check; it will always be false. Did you mean to use \"==\"?",
+        "minutes": 5,
+        "security": false
+      },
+      {
+        "key": "AaKIGEGnXthv7QmzzZDC",
+        "rule": "javascript:S6544",
+        "type": "BUG",
+        "severity": "MAJOR",
+        "path": "lib/promote_release.js",
+        "line": 92,
+        "message": "Expected non-Promise value in a boolean conditional.",
+        "minutes": 5,
+        "security": false
+      },
+      {
+        "key": "AaKIGEGqXthv7QmzzZDD",
+        "rule": "javascript:S9383",
+        "type": "BUG",
+        "severity": "MAJOR",
+        "path": "components/git/wpt.js",
+        "line": 85,
+        "message": "Promises must be awaited, end with a call to .catch, end with a call to .then with a rejection handler or be explicitly marked as ignored with the `void` operator.",
+        "minutes": 5,
+        "security": false
+      },
+      {
+        "key": "AaKIGEGuXthv7QmzzZDK",
+        "rule": "javascript:S6544",
+        "type": "BUG",
+        "severity": "MAJOR",
+        "path": "components/git/security.js",
+        "line": 167,
+        "message": "Expected non-Promise value in a boolean conditional.",
+        "minutes": 5,
+        "security": false
+      },
+      {
+        "key": "AaKIRehOc3g5xRSEjH39",
+        "rule": "javascript:S9383",
+        "type": "BUG",
+        "severity": "MAJOR",
+        "path": "lib/voting_session.js",
+        "line": 98,
+        "message": "Promises must be awaited, end with a call to .catch, end with a call to .then with a rejection handler or be explicitly marked as ignored with the `void` operator. A rejection handler that is not a function will be ignored.",
+        "minutes": 5,
+        "security": false
+      },
+      {
+        "key": "AaKIGEDUXthv7QmzzZCq",
+        "rule": "javascript:S1523",
+        "type": "VULNERABILITY",
+        "severity": "CRITICAL",
+        "path": "lib/update-v8/deps.js",
+        "line": 40,
+        "message": "Make sure that this dynamic injection or execution of code is safe.",
+        "minutes": 30,
+        "security": true
+      },
+      {
+        "key": "AaKIGEFdXthv7QmzzZC6",
+        "rule": "javascript:S4036",
+        "type": "VULNERABILITY",
+        "severity": "MINOR",
+        "path": "lib/utils.js",
+        "line": 36,
+        "message": "Make sure the \"PATH\" variable only contains fixed, unwriteable directories.",
+        "minutes": 15,
+        "security": true
+      },
+      {
+        "key": "AaKIGEGIXthv7QmzzZC_",
+        "rule": "javascript:S4036",
+        "type": "VULNERABILITY",
+        "severity": "MINOR",
+        "path": "lib/proxy.js",
+        "line": 12,
+        "message": "Make sure the \"PATH\" variable only contains fixed, unwriteable directories.",
+        "minutes": 15,
+        "security": true
+      },
+      {
+        "key": "AaKIGEE-Xthv7QmzzZC0",
+        "rule": "javascript:S3516",
+        "type": "CODE_SMELL",
+        "severity": "BLOCKER",
+        "path": "lib/ci/resume_ci.js",
+        "line": 48,
+        "message": "Refactor this function to not always return the same value.",
+        "minutes": 4,
+        "security": false
+      },
+      {
+        "key": "AaKIGEEdXthv7QmzzZCu",
+        "rule": "javascript:S7059",
+        "type": "CODE_SMELL",
+        "severity": "CRITICAL",
+        "path": "lib/ci/run_ci.js",
+        "line": 35,
+        "message": "Refactor this asynchronous operation outside of the constructor.",
+        "minutes": 5,
+        "security": false
+      },
+      {
+        "key": "AaKIGEFCXthv7QmzzZC2",
+        "rule": "javascript:S6861",
+        "type": "CODE_SMELL",
+        "severity": "CRITICAL",
+        "path": "lib/verbosity.js",
+        "line": 8,
+        "message": "Exporting mutable 'let' binding, use 'const' instead.",
+        "minutes": 5,
+        "security": false
+      },
+      {
+        "key": "AaKIGEEgXthv7QmzzZCw",
+        "rule": "javascript:S7767",
+        "type": "CODE_SMELL",
+        "severity": "MAJOR",
+        "path": "lib/ci/ci_type_parser.js",
+        "line": 21,
+        "message": "Use `Math.trunc` instead of `<< 0`.",
+        "minutes": 5,
+        "security": false
+      },
+      {
+        "key": "AaKIGEDUXthv7QmzzZCp",
+        "rule": "javascript:S8786",
+        "type": "CODE_SMELL",
+        "severity": "MAJOR",
+        "path": "lib/update-v8/deps.js",
+        "line": 37,
+        "message": "Simplify this regular expression to reduce its runtime, as it has super-linear performance due to backtracking.",
+        "minutes": 20,
+        "security": false
+      },
+      {
+        "key": "AaKIGEEbXthv7QmzzZCt",
+        "rule": "javascript:S8786",
+        "type": "CODE_SMELL",
+        "severity": "MAJOR",
+        "path": "lib/ci/ci_failure_parser.js",
+        "line": 78,
+        "message": "Simplify this regular expression to reduce its runtime, as it has super-linear performance due to backtracking.",
+        "minutes": 20,
+        "security": false
+      },
+      {
+        "key": "AaKIGEECXthv7QmzzZCs",
+        "rule": "javascript:S8786",
+        "type": "CODE_SMELL",
+        "severity": "MAJOR",
+        "path": "lib/ci/build-types/benchmark_run.js",
+        "line": 60,
+        "message": "Simplify this regular expression to reduce its runtime, as it has super-linear performance due to backtracking.",
+        "minutes": 20,
+        "security": false
+      },
+      {
+        "key": "AaKIGEEiXthv7QmzzZCy",
+        "rule": "javascript:S8786",
+        "type": "CODE_SMELL",
+        "severity": "MAJOR",
+        "path": "lib/ci/failure_file_scanner.js",
+        "line": 18,
+        "message": "Simplify this regular expression to reduce its runtime, as it has super-linear performance due to backtracking.",
+        "minutes": 20,
+        "security": false
+      },
+      {
+        "key": "AaKIGEEiXthv7QmzzZCz",
+        "rule": "javascript:S8786",
+        "type": "CODE_SMELL",
+        "severity": "MAJOR",
+        "path": "lib/ci/failure_file_scanner.js",
+        "line": 20,
+        "message": "Simplify this regular expression to reduce its runtime, as it has super-linear performance due to backtracking.",
+        "minutes": 20,
+        "security": false
+      },
+      {
+        "key": "AaKIGEFAXthv7QmzzZC1",
+        "rule": "javascript:S8786",
+        "type": "CODE_SMELL",
+        "severity": "MAJOR",
+        "path": "lib/team_info.js",
+        "line": 64,
+        "message": "Simplify this regular expression to reduce its runtime, as it has super-linear performance due to backtracking.",
+        "minutes": 20,
+        "security": false
+      },
+      {
+        "key": "AaKIGEFGXthv7QmzzZC4",
+        "rule": "javascript:S8786",
+        "type": "CODE_SMELL",
+        "severity": "MAJOR",
+        "path": "lib/backport_session.js",
+        "line": 243,
+        "message": "Simplify this regular expression to reduce its runtime, as it has super-linear performance due to backtracking.",
+        "minutes": 20,
+        "security": false
+      },
+      {
+        "key": "AaKIGEFzXthv7QmzzZC-",
+        "rule": "javascript:S8786",
+        "type": "CODE_SMELL",
+        "severity": "MAJOR",
+        "path": "lib/auth.js",
+        "line": 134,
+        "message": "Simplify this regular expression to reduce its runtime, as it has super-linear performance due to backtracking.",
+        "minutes": 20,
+        "security": false
+      },
+      {
+        "key": "AaKIGEBmXthv7QmzzZCj",
+        "rule": "javascript:S7773",
+        "type": "CODE_SMELL",
+        "severity": "MINOR",
+        "path": "lib/update-v8/backport.js",
+        "line": 296,
+        "message": "Prefer `Number.parseInt` over `parseInt`.",
+        "minutes": 2,
+        "security": false
+      },
+      {
+        "key": "AaKIGED9Xthv7QmzzZCr",
+        "rule": "javascript:S7773",
+        "type": "CODE_SMELL",
+        "severity": "MINOR",
+        "path": "lib/update-v8/majorUpdate.js",
+        "line": 58,
+        "message": "Prefer `Number.parseInt` over `parseInt`.",
+        "minutes": 2,
+        "security": false
+      },
+      {
+        "key": "AaKIGEDQXthv7QmzzZCk",
+        "rule": "javascript:S7773",
+        "type": "CODE_SMELL",
+        "severity": "MINOR",
+        "path": "lib/update-v8/common.js",
+        "line": 47,
+        "message": "Prefer `Number.parseInt` over `parseInt`.",
+        "minutes": 2,
+        "security": false
+      },
+      {
+        "key": "AaKIGEDTXthv7QmzzZCl",
+        "rule": "javascript:S7773",
+        "type": "CODE_SMELL",
+        "severity": "MINOR",
+        "path": "lib/update-v8/util.js",
+        "line": 10,
+        "message": "Prefer `Number.parseInt` over `parseInt`.",
+        "minutes": 2,
+        "security": false
+      },
+      {
+        "key": "AaKIGEDTXthv7QmzzZCm",
+        "rule": "javascript:S7773",
+        "type": "CODE_SMELL",
+        "severity": "MINOR",
+        "path": "lib/update-v8/util.js",
+        "line": 11,
+        "message": "Prefer `Number.parseInt` over `parseInt`.",
+        "minutes": 2,
+        "security": false
+      },
+      {
+        "key": "AaKIGEDTXthv7QmzzZCn",
+        "rule": "javascript:S7773",
+        "type": "CODE_SMELL",
+        "severity": "MINOR",
+        "path": "lib/update-v8/util.js",
+        "line": 12,
+        "message": "Prefer `Number.parseInt` over `parseInt`.",
+        "minutes": 2,
+        "security": false
+      },
+      {
+        "key": "AaKIGEDTXthv7QmzzZCo",
+        "rule": "javascript:S7773",
+        "type": "CODE_SMELL",
+        "severity": "MINOR",
+        "path": "lib/update-v8/util.js",
+        "line": 13,
+        "message": "Prefer `Number.parseInt` over `parseInt`.",
+        "minutes": 2,
+        "security": false
+      },
+      {
+        "key": "AaKIGEEgXthv7QmzzZCx",
+        "rule": "javascript:S7773",
+        "type": "CODE_SMELL",
+        "severity": "MINOR",
+        "path": "lib/ci/ci_type_parser.js",
+        "line": 114,
+        "message": "Prefer `Number.parseInt` over `parseInt`.",
+        "minutes": 2,
+        "security": false
+      },
+      {
+        "key": "AaKIGEFGXthv7QmzzZC3",
+        "rule": "javascript:S7773",
+        "type": "CODE_SMELL",
+        "severity": "MINOR",
+        "path": "lib/backport_session.js",
+        "line": 86,
+        "message": "Prefer `Number.parseInt` over `parseInt`.",
+        "minutes": 2,
+        "security": false
+      },
+      {
+        "key": "AaKIGEFwXthv7QmzzZC8",
+        "rule": "javascript:S7773",
+        "type": "CODE_SMELL",
+        "severity": "MINOR",
+        "path": "lib/links.js",
+        "line": 111,
+        "message": "Prefer `Number.parseInt` over `parseInt`.",
+        "minutes": 2,
+        "security": false
+      },
+      {
+        "key": "AaKIGEGjXthv7QmzzZDA",
+        "rule": "javascript:S7773",
+        "type": "CODE_SMELL",
+        "severity": "MINOR",
+        "path": "lib/security_blog.js",
+        "line": 228,
+        "message": "Prefer `Number.parseInt` over `parseInt`.",
+        "minutes": 2,
+        "security": false
+      },
+      {
+        "key": "AaKIGEGjXthv7QmzzZDB",
+        "rule": "javascript:S7773",
+        "type": "CODE_SMELL",
+        "severity": "MINOR",
+        "path": "lib/security_blog.js",
+        "line": 228,
+        "message": "Prefer `Number.parseInt` over `parseInt`.",
+        "minutes": 2,
+        "security": false
+      },
+      {
+        "key": "AaKIGEGuXthv7QmzzZDL",
+        "rule": "javascript:S7773",
+        "type": "CODE_SMELL",
+        "severity": "MINOR",
+        "path": "components/git/security.js",
+        "line": 379,
+        "message": "Prefer `Number.NaN` over `NaN`.",
+        "minutes": 2,
+        "security": false
+      },
+      {
+        "key": "AaKIGEFvXthv7QmzzZC7",
+        "rule": "javascript:S7737",
+        "type": "CODE_SMELL",
+        "severity": "MINOR",
+        "path": "lib/cli.js",
+        "line": 47,
+        "message": "Do not use an object literal as default for parameter `opts`.",
+        "minutes": 5,
+        "security": false
+      },
+      {
+        "key": "AaKIGEFzXthv7QmzzZC9",
+        "rule": "javascript:S7737",
+        "type": "CODE_SMELL",
+        "severity": "MINOR",
+        "path": "lib/auth.js",
+        "line": 70,
+        "message": "Do not use an object literal as default for parameter `options`.",
+        "minutes": 5,
+        "security": false
+      }
+    ],
+    "plan:1": {
+      "selected": [
+        {
+          "key": "AaKIGEEfXthv7QmzzZCv",
+          "rule": "javascript:S2871",
+          "type": "BUG",
+          "severity": "CRITICAL",
+          "path": "lib/ci/failure_aggregator.js",
+          "line": 52,
+          "message": "Provide a compare function that depends on \"String.localeCompare\", to reliably sort elements alphabetically.",
+          "minutes": 10,
+          "security": false
+        },
+        {
+          "key": "AaKIGEDQXthv7QmzzZCk",
+          "rule": "javascript:S7773",
+          "type": "CODE_SMELL",
+          "severity": "MINOR",
+          "path": "lib/update-v8/common.js",
+          "line": 47,
+          "message": "Prefer `Number.parseInt` over `parseInt`.",
+          "minutes": 2,
+          "security": false
+        },
+        {
+          "key": "AaKIGEEgXthv7QmzzZCx",
+          "rule": "javascript:S7773",
+          "type": "CODE_SMELL",
+          "severity": "MINOR",
+          "path": "lib/ci/ci_type_parser.js",
+          "line": 114,
+          "message": "Prefer `Number.parseInt` over `parseInt`.",
+          "minutes": 2,
+          "security": false
+        },
+        {
+          "key": "AaKIGEFwXthv7QmzzZC8",
+          "rule": "javascript:S7773",
+          "type": "CODE_SMELL",
+          "severity": "MINOR",
+          "path": "lib/links.js",
+          "line": 111,
+          "message": "Prefer `Number.parseInt` over `parseInt`.",
+          "minutes": 2,
+          "security": false
+        },
+        {
+          "key": "AaKIGEGjXthv7QmzzZDA",
+          "rule": "javascript:S7773",
+          "type": "CODE_SMELL",
+          "severity": "MINOR",
+          "path": "lib/security_blog.js",
+          "line": 228,
+          "message": "Prefer `Number.parseInt` over `parseInt`.",
+          "minutes": 2,
+          "security": false
+        },
+        {
+          "key": "AaKIGEGjXthv7QmzzZDB",
+          "rule": "javascript:S7773",
+          "type": "CODE_SMELL",
+          "severity": "MINOR",
+          "path": "lib/security_blog.js",
+          "line": 228,
+          "message": "Prefer `Number.parseInt` over `parseInt`.",
+          "minutes": 2,
+          "security": false
+        }
+      ],
+      "skipped": [
+        {
+          "key": "AaKIGEBmXthv7QmzzZCi",
+          "path": "lib/update-v8/backport.js",
+          "reason": "no tests cover the file and the rule is not a mechanical one"
+        },
+        {
+          "key": "AaKIGEGuXthv7QmzzZDE",
+          "path": "components/git/security.js",
+          "reason": "no tests cover the file and the rule is not a mechanical one"
+        },
+        {
+          "key": "AaKIGEGuXthv7QmzzZDF",
+          "path": "components/git/security.js",
+          "reason": "no tests cover the file and the rule is not a mechanical one"
+        },
+        {
+          "key": "AaKIGEGuXthv7QmzzZDG",
+          "path": "components/git/security.js",
+          "reason": "no tests cover the file and the rule is not a mechanical one"
+        },
+        {
+          "key": "AaKIGEGuXthv7QmzzZDH",
+          "path": "components/git/security.js",
+          "reason": "no tests cover the file and the rule is not a mechanical one"
+        },
+        {
+          "key": "AaKIGEGuXthv7QmzzZDI",
+          "path": "components/git/security.js",
+          "reason": "no tests cover the file and the rule is not a mechanical one"
+        },
+        {
+          "key": "AaKIGEGuXthv7QmzzZDJ",
+          "path": "components/git/security.js",
+          "reason": "no tests cover the file and the rule is not a mechanical one"
+        },
+        {
+          "key": "AaKIRefZc3g5xRSEjH38",
+          "path": "lib/update-v8/updateCrates.js",
+          "reason": "no tests cover the file and the rule is not a mechanical one"
+        },
+        {
+          "key": "AaKIGEFIXthv7QmzzZC5",
+          "path": "lib/run.js",
+          "reason": "rule is not on the allowlist for this target"
+        },
+        {
+          "key": "AaKIGEGnXthv7QmzzZDC",
+          "path": "lib/promote_release.js",
+          "reason": "rule is not on the allowlist for this target"
+        },
+        {
+          "key": "AaKIGEGqXthv7QmzzZDD",
+          "path": "components/git/wpt.js",
+          "reason": "rule is not on the allowlist for this target"
+        },
+        {
+          "key": "AaKIGEGuXthv7QmzzZDK",
+          "path": "components/git/security.js",
+          "reason": "rule is not on the allowlist for this target"
+        },
+        {
+          "key": "AaKIRehOc3g5xRSEjH39",
+          "path": "lib/voting_session.js",
+          "reason": "rule is not on the allowlist for this target"
+        },
+        {
+          "key": "AaKIGEDUXthv7QmzzZCq",
+          "path": "lib/update-v8/deps.js",
+          "reason": "rule is not on the allowlist for this target"
+        },
+        {
+          "key": "AaKIGEFdXthv7QmzzZC6",
+          "path": "lib/utils.js",
+          "reason": "rule is not on the allowlist for this target"
+        },
+        {
+          "key": "AaKIGEGIXthv7QmzzZC_",
+          "path": "lib/proxy.js",
+          "reason": "rule is not on the allowlist for this target"
+        },
+        {
+          "key": "AaKIGEE-Xthv7QmzzZC0",
+          "path": "lib/ci/resume_ci.js",
+          "reason": "rule is not on the allowlist for this target"
+        },
+        {
+          "key": "AaKIGEEdXthv7QmzzZCu",
+          "path": "lib/ci/run_ci.js",
+          "reason": "rule is not on the allowlist for this target"
+        },
+        {
+          "key": "AaKIGEFCXthv7QmzzZC2",
+          "path": "lib/verbosity.js",
+          "reason": "rule is not on the allowlist for this target"
+        },
+        {
+          "key": "AaKIGEEgXthv7QmzzZCw",
+          "path": "lib/ci/ci_type_parser.js",
+          "reason": "rule is not on the allowlist for this target"
+        },
+        {
+          "key": "AaKIGEDUXthv7QmzzZCp",
+          "path": "lib/update-v8/deps.js",
+          "reason": "rule is not on the allowlist for this target"
+        },
+        {
+          "key": "AaKIGEEbXthv7QmzzZCt",
+          "path": "lib/ci/ci_failure_parser.js",
+          "reason": "rule is not on the allowlist for this target"
+        },
+        {
+          "key": "AaKIGEECXthv7QmzzZCs",
+          "path": "lib/ci/build-types/benchmark_run.js",
+          "reason": "rule is not on the allowlist for this target"
+        },
+        {
+          "key": "AaKIGEEiXthv7QmzzZCy",
+          "path": "lib/ci/failure_file_scanner.js",
+          "reason": "rule is not on the allowlist for this target"
+        },
+        {
+          "key": "AaKIGEEiXthv7QmzzZCz",
+          "path": "lib/ci/failure_file_scanner.js",
+          "reason": "rule is not on the allowlist for this target"
+        },
+        {
+          "key": "AaKIGEFAXthv7QmzzZC1",
+          "path": "lib/team_info.js",
+          "reason": "rule is not on the allowlist for this target"
+        },
+        {
+          "key": "AaKIGEFGXthv7QmzzZC4",
+          "path": "lib/backport_session.js",
+          "reason": "rule is not on the allowlist for this target"
+        },
+        {
+          "key": "AaKIGEFzXthv7QmzzZC-",
+          "path": "lib/auth.js",
+          "reason": "rule is not on the allowlist for this target"
+        },
+        {
+          "key": "AaKIGEBmXthv7QmzzZCj",
+          "path": "lib/update-v8/backport.js",
+          "reason": "no tests cover the file and the rule is not a mechanical one"
+        },
+        {
+          "key": "AaKIGED9Xthv7QmzzZCr",
+          "path": "lib/update-v8/majorUpdate.js",
+          "reason": "no tests cover the file and the rule is not a mechanical one"
+        },
+        {
+          "key": "AaKIGEDTXthv7QmzzZCl",
+          "path": "lib/update-v8/util.js",
+          "reason": "no tests cover the file and the rule is not a mechanical one"
+        },
+        {
+          "key": "AaKIGEDTXthv7QmzzZCm",
+          "path": "lib/update-v8/util.js",
+          "reason": "no tests cover the file and the rule is not a mechanical one"
+        },
+        {
+          "key": "AaKIGEDTXthv7QmzzZCn",
+          "path": "lib/update-v8/util.js",
+          "reason": "no tests cover the file and the rule is not a mechanical one"
+        },
+        {
+          "key": "AaKIGEDTXthv7QmzzZCo",
+          "path": "lib/update-v8/util.js",
+          "reason": "no tests cover the file and the rule is not a mechanical one"
+        },
+        {
+          "key": "AaKIGEFGXthv7QmzzZC3",
+          "path": "lib/backport_session.js",
+          "reason": "no tests cover the file and the rule is not a mechanical one"
+        },
+        {
+          "key": "AaKIGEGuXthv7QmzzZDL",
+          "path": "components/git/security.js",
+          "reason": "no tests cover the file and the rule is not a mechanical one"
+        },
+        {
+          "key": "AaKIGEFvXthv7QmzzZC7",
+          "path": "lib/cli.js",
+          "reason": "rule is not on the allowlist for this target"
+        },
+        {
+          "key": "AaKIGEFzXthv7QmzzZC9",
+          "path": "lib/auth.js",
+          "reason": "rule is not on the allowlist for this target"
+        }
+      ]
+    },
+    "veto:1": {
+      "vetoed": []
+    },
+    "fix:AaKIGEEfXthv7QmzzZCv": {
+      "committed": true,
+      "files": [
+        "lib/ci/failure_aggregator.js"
+      ]
+    },
+    "done:AaKIGEEfXthv7QmzzZCv": {
+      "key": "AaKIGEEfXthv7QmzzZCv",
+      "rule": "javascript:S2871",
+      "path": "lib/ci/failure_aggregator.js",
+      "url": "https://github.com/Swayam13-exe/node-core-utils/pull/6",
+      "tests": "passed",
+      "branch": "crew/AaKIGEEfXthv7QmzzZCv",
+      "status": "pull_request",
+      "gate": "OK"
+    }
+  },
+  "cycle": 2
+}

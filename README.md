@@ -178,16 +178,18 @@ The worker uses your Tirion model settings, not `GEMINI_MODEL`, and its model us
 
 ## Vortex in the worker
 
-Set `VORTEX_CLOUD=eu` (or `us`) and `SONAR_ORGANIZATION` to pass the worker the `TIRION_VORTEX_*` variables.
-It is off by default. With a made-up token, `tirion vortex status` read those variables and rejected the token,
-so the headless setup path works. A worker run with a real token has **not** been tried. To try it:
+Vortex is not used. It is off by default and no run or result here depends on it.
 
-```
-node --env-file=.env scripts/trial-worker.js
-```
+## Evidence
 
-That script fixes one planted issue in a temporary repository. With Vortex on, edited files are sent to SonarQube
-for analysis.
+The evidence from real runs is in the [`evidence/`](evidence/) folder; see its [README](evidence/README.md).
+The raw logs are in `evidence/`, not in `runs/`, because `runs/` is gitignored.
+
+## Real run
+
+In one real run, the first 37 minutes produced 6 verified test pull requests. After that, 27 idle rescans, one every
+20 minutes, found nothing new. The run lasted 9 hours in total. The fix job had no new eligible issues on this
+target, so it produced no fixes in that run.
 
 ## Safety
 

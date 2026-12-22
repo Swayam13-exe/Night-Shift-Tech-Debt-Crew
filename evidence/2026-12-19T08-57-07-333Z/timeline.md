@@ -1,0 +1,72 @@
+- 2026-12-19T08:57:07.335Z **crew**: Using git at C:\Program Files\Git\cmd\git.exe and tirion at C:\Users\Swayam\AppData\Local\Programs\tirion\tirion.exe
+- 2026-12-19T08:57:07.339Z **crew**: Starting run 2026-12-19T08-57-07-333Z
+- 2026-12-19T08:57:34.981Z **crew**: Using git at C:\Program Files\Git\cmd\git.exe and tirion at C:\Users\Swayam\AppData\Local\Programs\tirion\tirion.exe
+- 2026-12-19T08:57:34.986Z **crew**: Resuming run 2026-12-19T08-57-07-333Z (0 steps already saved)
+- 2026-12-19T08:57:38.533Z **crew**: Removed the work folders of earlier runs
+- 2026-12-19T09:00:01.506Z **crew**: Clean base has 3 failing tests, which a fix may not add to
+- 2026-12-19T09:00:03.248Z **scout**: Ranked 44 open issues
+- 2026-12-19T09:00:05.052Z **planner**: Skipped lib/update-v8/backport.js (AaKIGEBmXthv7QmzzZCi): no tests cover the file and the rule is not a mechanical one
+- 2026-12-19T09:00:05.054Z **planner**: Skipped components/git/security.js (AaKIGEGuXthv7QmzzZDE): no tests cover the file and the rule is not a mechanical one
+- 2026-12-19T09:00:05.055Z **planner**: Skipped components/git/security.js (AaKIGEGuXthv7QmzzZDF): no tests cover the file and the rule is not a mechanical one
+- 2026-12-19T09:00:05.056Z **planner**: Skipped components/git/security.js (AaKIGEGuXthv7QmzzZDG): no tests cover the file and the rule is not a mechanical one
+- 2026-12-19T09:00:05.058Z **planner**: Skipped components/git/security.js (AaKIGEGuXthv7QmzzZDH): no tests cover the file and the rule is not a mechanical one
+- 2026-12-19T09:00:05.059Z **planner**: Skipped components/git/security.js (AaKIGEGuXthv7QmzzZDI): no tests cover the file and the rule is not a mechanical one
+- 2026-12-19T09:00:05.060Z **planner**: Skipped components/git/security.js (AaKIGEGuXthv7QmzzZDJ): no tests cover the file and the rule is not a mechanical one
+- 2026-12-19T09:00:05.061Z **planner**: Skipped lib/update-v8/updateCrates.js (AaKIRefZc3g5xRSEjH38): no tests cover the file and the rule is not a mechanical one
+- 2026-12-19T09:00:05.062Z **planner**: Skipped lib/run.js (AaKIGEFIXthv7QmzzZC5): rule is not on the allowlist for this target
+- 2026-12-19T09:00:05.063Z **planner**: Skipped lib/promote_release.js (AaKIGEGnXthv7QmzzZDC): rule is not on the allowlist for this target
+- 2026-12-19T09:00:05.064Z **planner**: Skipped components/git/wpt.js (AaKIGEGqXthv7QmzzZDD): rule is not on the allowlist for this target
+- 2026-12-19T09:00:05.065Z **planner**: Skipped components/git/security.js (AaKIGEGuXthv7QmzzZDK): rule is not on the allowlist for this target
+- 2026-12-19T09:00:05.066Z **planner**: Skipped lib/voting_session.js (AaKIRehOc3g5xRSEjH39): rule is not on the allowlist for this target
+- 2026-12-19T09:00:05.067Z **planner**: Skipped lib/update-v8/deps.js (AaKIGEDUXthv7QmzzZCq): rule is not on the allowlist for this target
+- 2026-12-19T09:00:05.068Z **planner**: Skipped lib/utils.js (AaKIGEFdXthv7QmzzZC6): rule is not on the allowlist for this target
+- 2026-12-19T09:00:05.069Z **planner**: Skipped lib/proxy.js (AaKIGEGIXthv7QmzzZC_): rule is not on the allowlist for this target
+- 2026-12-19T09:00:05.071Z **planner**: Skipped lib/ci/resume_ci.js (AaKIGEE-Xthv7QmzzZC0): rule is not on the allowlist for this target
+- 2026-12-19T09:00:05.072Z **planner**: Skipped lib/ci/run_ci.js (AaKIGEEdXthv7QmzzZCu): rule is not on the allowlist for this target
+- 2026-12-19T09:00:05.073Z **planner**: Skipped lib/verbosity.js (AaKIGEFCXthv7QmzzZC2): rule is not on the allowlist for this target
+- 2026-12-19T09:00:05.074Z **planner**: Skipped lib/ci/ci_type_parser.js (AaKIGEEgXthv7QmzzZCw): rule is not on the allowlist for this target
+- 2026-12-19T09:00:05.075Z **planner**: Skipped lib/update-v8/deps.js (AaKIGEDUXthv7QmzzZCp): rule is not on the allowlist for this target
+- 2026-12-19T09:00:05.076Z **planner**: Skipped lib/ci/ci_failure_parser.js (AaKIGEEbXthv7QmzzZCt): rule is not on the allowlist for this target
+- 2026-12-19T09:00:05.077Z **planner**: Skipped lib/ci/build-types/benchmark_run.js (AaKIGEECXthv7QmzzZCs): rule is not on the allowlist for this target
+- 2026-12-19T09:00:05.078Z **planner**: Skipped lib/ci/failure_file_scanner.js (AaKIGEEiXthv7QmzzZCy): rule is not on the allowlist for this target
+- 2026-12-19T09:00:05.079Z **planner**: Skipped lib/ci/failure_file_scanner.js (AaKIGEEiXthv7QmzzZCz): rule is not on the allowlist for this target
+- 2026-12-19T09:00:05.080Z **planner**: Skipped lib/team_info.js (AaKIGEFAXthv7QmzzZC1): rule is not on the allowlist for this target
+- 2026-12-19T09:00:05.081Z **planner**: Skipped lib/backport_session.js (AaKIGEFGXthv7QmzzZC4): rule is not on the allowlist for this target
+- 2026-12-19T09:00:05.082Z **planner**: Skipped lib/auth.js (AaKIGEFzXthv7QmzzZC-): rule is not on the allowlist for this target
+- 2026-12-19T09:00:05.083Z **planner**: Skipped lib/update-v8/backport.js (AaKIGEBmXthv7QmzzZCj): no tests cover the file and the rule is not a mechanical one
+- 2026-12-19T09:00:05.085Z **planner**: Skipped lib/update-v8/majorUpdate.js (AaKIGED9Xthv7QmzzZCr): no tests cover the file and the rule is not a mechanical one
+- 2026-12-19T09:00:05.086Z **planner**: Skipped lib/update-v8/util.js (AaKIGEDTXthv7QmzzZCl): no tests cover the file and the rule is not a mechanical one
+- 2026-12-19T09:00:05.087Z **planner**: Skipped lib/update-v8/util.js (AaKIGEDTXthv7QmzzZCm): no tests cover the file and the rule is not a mechanical one
+- 2026-12-19T09:00:05.088Z **planner**: Skipped lib/update-v8/util.js (AaKIGEDTXthv7QmzzZCn): no tests cover the file and the rule is not a mechanical one
+- 2026-12-19T09:00:05.089Z **planner**: Skipped lib/update-v8/util.js (AaKIGEDTXthv7QmzzZCo): no tests cover the file and the rule is not a mechanical one
+- 2026-12-19T09:00:05.090Z **planner**: Skipped lib/backport_session.js (AaKIGEFGXthv7QmzzZC3): no tests cover the file and the rule is not a mechanical one
+- 2026-12-19T09:00:05.091Z **planner**: Skipped components/git/security.js (AaKIGEGuXthv7QmzzZDL): no tests cover the file and the rule is not a mechanical one
+- 2026-12-19T09:00:05.092Z **planner**: Skipped lib/cli.js (AaKIGEFvXthv7QmzzZC7): rule is not on the allowlist for this target
+- 2026-12-19T09:00:05.093Z **planner**: Skipped lib/auth.js (AaKIGEFzXthv7QmzzZC9): rule is not on the allowlist for this target
+- 2026-12-19T09:00:05.094Z **planner**: Rules approved 6, skipped 38
+- 2026-12-19T09:00:05.096Z **scout**: discover-1: step succeeded
+- 2026-12-19T09:00:05.097Z **planner_rules**: discover-1: step succeeded
+- 2026-12-19T09:00:08.120Z **planner**: veto-1: step succeeded
+- 2026-12-19T09:00:08.569Z **fixer**: Handing javascript:S2871 in lib/ci/failure_aggregator.js to Tirion
+- 2026-12-19T09:00:29.645Z **crew**: Using git at C:\Program Files\Git\cmd\git.exe and tirion at C:\Users\Swayam\AppData\Local\Programs\tirion\tirion.exe
+- 2026-12-19T09:00:29.649Z **crew**: 1 recorded process(es) had already ended
+- 2026-12-19T09:00:29.653Z **crew**: Resuming run 2026-12-19T08-57-07-333Z (4 steps already saved)
+- 2026-12-19T09:00:32.567Z **crew**: Removed the work folders of earlier runs
+- 2026-12-19T09:00:32.569Z **crew**: Test baseline already done, skipped (resumed)
+- 2026-12-19T09:00:32.571Z **scout**: Cycle 1: scout and planner rules already done, skipped (resumed)
+- 2026-12-19T09:00:32.573Z **planner**: Cycle 1: planner veto already done, skipped (resumed)
+- 2026-12-19T09:00:33.007Z **fixer**: Handing javascript:S2871 in lib/ci/failure_aggregator.js to Tirion
+- 2026-12-19T09:01:06.148Z **fixer**: Committed a fix on crew/AaKIGEEfXthv7QmzzZCv
+- 2026-12-19T09:02:45.882Z **crew**: Using git at C:\Program Files\Git\cmd\git.exe and tirion at C:\Users\Swayam\AppData\Local\Programs\tirion\tirion.exe
+- 2026-12-19T09:02:45.888Z **crew**: Resuming run 2026-12-19T08-57-07-333Z (5 steps already saved)
+- 2026-12-19T09:02:47.945Z **crew**: Removed the work folders of earlier runs
+- 2026-12-19T09:02:47.946Z **crew**: Test baseline already done, skipped (resumed)
+- 2026-12-19T09:02:47.949Z **scout**: Cycle 1: scout and planner rules already done, skipped (resumed)
+- 2026-12-19T09:02:47.951Z **planner**: Cycle 1: planner veto already done, skipped (resumed)
+- 2026-12-19T09:02:47.970Z **fixer**: Fix for lib/ci/failure_aggregator.js (AaKIGEEfXthv7QmzzZCv) already done, skipped (resumed)
+- 2026-12-19T09:04:26.171Z **verifier**: lib/ci/failure_aggregator.js: tests passed, gate OK. https://github.com/Swayam13-exe/node-core-utils/pull/6
+- 2026-12-19T09:04:26.178Z **fixer**: fix-AaKIGEEfXthv7QmzzZCv: step succeeded
+- 2026-12-19T09:04:26.182Z **verifier**: fix-AaKIGEEfXthv7QmzzZCv: step succeeded
+- 2026-12-19T09:04:26.187Z **crew**: Run finished: the limit of 1 verified fixes was reached
+- 2026-12-19T09:04:27.042Z **reporter**: report: step succeeded
+- 2026-12-19T09:04:27.046Z **reporter**: Wrote C:\Hackathons\Night-Shift-Tech-Debt-Crew\runs\2026-12-19T08-57-07-333Z\report.md

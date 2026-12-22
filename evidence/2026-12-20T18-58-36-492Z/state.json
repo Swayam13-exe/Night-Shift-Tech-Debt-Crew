@@ -1,0 +1,400 @@
+{
+  "runId": "2026-12-20T18-58-36-492Z",
+  "startedAt": "2026-12-20T18:58:36.492Z",
+  "status": "finished",
+  "steps": {
+    "baseline:tests": {
+      "failing": [
+        "auth",
+        "prints an error message if it can't generate a token",
+        "test/unit"
+      ]
+    },
+    "tests-scout:1": {
+      "selected": [
+        {
+          "path": "lib/request.js",
+          "uncoveredLines": 280,
+          "linesToCover": 568,
+          "coverage": 54.8
+        },
+        {
+          "path": "lib/session.js",
+          "uncoveredLines": 270,
+          "linesToCover": 439,
+          "coverage": 38.9
+        },
+        {
+          "path": "components/git/security.js",
+          "uncoveredLines": 181,
+          "linesToCover": 181,
+          "coverage": 0
+        },
+        {
+          "path": "lib/security-release/security-release.js",
+          "uncoveredLines": 170,
+          "linesToCover": 450,
+          "coverage": 65
+        },
+        {
+          "path": "lib/backport_session.js",
+          "uncoveredLines": 128,
+          "linesToCover": 128,
+          "coverage": 0
+        },
+        {
+          "path": "lib/update-v8/backport.js",
+          "uncoveredLines": 109,
+          "linesToCover": 109,
+          "coverage": 0
+        },
+        {
+          "path": "lib/cherry_pick.js",
+          "uncoveredLines": 96,
+          "linesToCover": 174,
+          "coverage": 45.6
+        },
+        {
+          "path": "lib/update-v8/updateCrates.js",
+          "uncoveredLines": 95,
+          "linesToCover": 95,
+          "coverage": 0
+        },
+        {
+          "path": "components/git/release.js",
+          "uncoveredLines": 79,
+          "linesToCover": 79,
+          "coverage": 0
+        },
+        {
+          "path": "lib/wpt/index.js",
+          "uncoveredLines": 79,
+          "linesToCover": 236,
+          "coverage": 69.3
+        },
+        {
+          "path": "components/git/land.js",
+          "uncoveredLines": 71,
+          "linesToCover": 71,
+          "coverage": 0
+        },
+        {
+          "path": "lib/config.js",
+          "uncoveredLines": 69,
+          "linesToCover": 177,
+          "coverage": 64.4
+        },
+        {
+          "path": "lib/ci/build-types/citgm_comparison_build.js",
+          "uncoveredLines": 63,
+          "linesToCover": 188,
+          "coverage": 69.3
+        },
+        {
+          "path": "lib/ci/build-types/fanned_build.js",
+          "uncoveredLines": 60,
+          "linesToCover": 87,
+          "coverage": 31.8
+        },
+        {
+          "path": "lib/voting_session.js",
+          "uncoveredLines": 56,
+          "linesToCover": 56,
+          "coverage": 0
+        },
+        {
+          "path": "components/git/metadata.js",
+          "uncoveredLines": 55,
+          "linesToCover": 128,
+          "coverage": 57.8
+        },
+        {
+          "path": "lib/ci/build-types/citgm_build.js",
+          "uncoveredLines": 47,
+          "linesToCover": 194,
+          "coverage": 77
+        },
+        {
+          "path": "components/metadata.js",
+          "uncoveredLines": 45,
+          "linesToCover": 118,
+          "coverage": 65.9
+        },
+        {
+          "path": "lib/cli.js",
+          "uncoveredLines": 45,
+          "linesToCover": 226,
+          "coverage": 82.3
+        },
+        {
+          "path": "lib/update-v8/updateV8Clone.js",
+          "uncoveredLines": 40,
+          "linesToCover": 48,
+          "coverage": 18.4
+        },
+        {
+          "path": "lib/update-v8/deps.js",
+          "uncoveredLines": 38,
+          "linesToCover": 38,
+          "coverage": 0
+        },
+        {
+          "path": "lib/auth.js",
+          "uncoveredLines": 37,
+          "linesToCover": 180,
+          "coverage": 80.6
+        },
+        {
+          "path": "components/git/benchmark.js",
+          "uncoveredLines": 36,
+          "linesToCover": 112,
+          "coverage": 70
+        },
+        {
+          "path": "lib/ci/build-types/health_build.js",
+          "uncoveredLines": 35,
+          "linesToCover": 63,
+          "coverage": 45.3
+        },
+        {
+          "path": "bin/ncu-config.js",
+          "uncoveredLines": 34,
+          "linesToCover": 34,
+          "coverage": 0
+        },
+        {
+          "path": "lib/github/tree.js",
+          "uncoveredLines": 34,
+          "linesToCover": 171,
+          "coverage": 79.2
+        },
+        {
+          "path": "lib/update-v8/updateVersionNumbers.js",
+          "uncoveredLines": 34,
+          "linesToCover": 34,
+          "coverage": 0
+        },
+        {
+          "path": "components/git/v8.js",
+          "uncoveredLines": 33,
+          "linesToCover": 33,
+          "coverage": 0
+        },
+        {
+          "path": "components/git/wpt.js",
+          "uncoveredLines": 29,
+          "linesToCover": 29,
+          "coverage": 0
+        },
+        {
+          "path": "lib/ci/build-types/test_build.js",
+          "uncoveredLines": 28,
+          "linesToCover": 188,
+          "coverage": 83.8
+        },
+        {
+          "path": "lib/pr_checker.js",
+          "uncoveredLines": 27,
+          "linesToCover": 832,
+          "coverage": 96.6
+        },
+        {
+          "path": "lib/security-announcement.js",
+          "uncoveredLines": 27,
+          "linesToCover": 27,
+          "coverage": 0
+        },
+        {
+          "path": "lib/update-v8/minorUpdate.js",
+          "uncoveredLines": 26,
+          "linesToCover": 26,
+          "coverage": 0
+        },
+        {
+          "path": "lib/run.js",
+          "uncoveredLines": 24,
+          "linesToCover": 125,
+          "coverage": 79.1
+        },
+        {
+          "path": "lib/update-v8/util.js",
+          "uncoveredLines": 24,
+          "linesToCover": 24,
+          "coverage": 0
+        },
+        {
+          "path": "components/git/backport.js",
+          "uncoveredLines": 22,
+          "linesToCover": 22,
+          "coverage": 0
+        },
+        {
+          "path": "components/git/vote.js",
+          "uncoveredLines": 22,
+          "linesToCover": 22,
+          "coverage": 0
+        },
+        {
+          "path": "lib/benchmark.js",
+          "uncoveredLines": 22,
+          "linesToCover": 243,
+          "coverage": 90.1
+        },
+        {
+          "path": "lib/update-v8/majorUpdate.js",
+          "uncoveredLines": 22,
+          "linesToCover": 22,
+          "coverage": 0
+        },
+        {
+          "path": "lib/update-v8/common.js",
+          "uncoveredLines": 20,
+          "linesToCover": 20,
+          "coverage": 0
+        }
+      ],
+      "skipped": [
+        {
+          "path": "lib/prepare_release.js",
+          "reason": "too many uncovered lines (735, cap 300)"
+        },
+        {
+          "path": "lib/landing_session.js",
+          "reason": "too many uncovered lines (494, cap 300)"
+        },
+        {
+          "path": "lib/promote_release.js",
+          "reason": "too many uncovered lines (435, cap 300)"
+        },
+        {
+          "path": "lib/update_security_release.js",
+          "reason": "too many uncovered lines (374, cap 300)"
+        },
+        {
+          "path": "bin/ncu-ci.js",
+          "reason": "too many uncovered lines (347, cap 300)"
+        },
+        {
+          "path": "lib/prepare_security.js",
+          "reason": "too many uncovered lines (310, cap 300)"
+        },
+        {
+          "path": "lib/security_blog.js",
+          "reason": "an open pull request already changes this file"
+        },
+        {
+          "path": "lib/ci/ci_type_parser.js",
+          "reason": "an open pull request already changes this file"
+        }
+      ],
+      "fewLines": 38,
+      "openRead": true
+    },
+    "tests:41e80259": {
+      "committed": true,
+      "files": [
+        "test/unit/request.test.js"
+      ]
+    },
+    "tdone:41e80259": {
+      "key": "41e80259",
+      "kind": "tests",
+      "path": "lib/request.js",
+      "status": "failed",
+      "reason": "the new tests do not load lib/request.js",
+      "tests": "not run",
+      "gate": "not run",
+      "branch": "crew/tests-41e80259"
+    },
+    "tests:dcc5d118": {
+      "committed": true,
+      "files": [
+        "test/unit/session.test.js"
+      ]
+    },
+    "tdone:dcc5d118": {
+      "key": "dcc5d118",
+      "kind": "tests",
+      "path": "lib/session.js",
+      "status": "failed",
+      "reason": "test/unit/session.test.js failed when run alone (run 1 of 2)",
+      "tests": "failed",
+      "gate": "not run",
+      "branch": "crew/tests-dcc5d118",
+      "detail": "✖ cleanFiles() removes session and pull dir only for matching prid (7.255ms)"
+    },
+    "tests:09bc35e6": {
+      "committed": true,
+      "files": [
+        "test/unit/security_command.test.js"
+      ]
+    },
+    "tdone:09bc35e6": {
+      "key": "09bc35e6",
+      "kind": "tests",
+      "path": "components/git/security.js",
+      "status": "failed",
+      "reason": "test/unit/security_command.test.js failed when run alone (run 1 of 2)",
+      "tests": "failed",
+      "gate": "not run",
+      "branch": "crew/tests-09bc35e6",
+      "detail": "✖ registers all security options and examples (1.555ms)"
+    },
+    "tests:beadb4c7": {
+      "committed": true,
+      "files": [
+        "test/unit/security_release_helpers.test.js"
+      ]
+    },
+    "tdone:beadb4c7": {
+      "key": "beadb4c7",
+      "kind": "tests",
+      "path": "lib/security-release/security-release.js",
+      "url": "https://github.com/Swayam13-exe/node-core-utils/pull/8",
+      "tests": "passed",
+      "branch": "crew/tests-beadb4c7",
+      "status": "failed",
+      "reason": "required checks failed: Lint using ESLint",
+      "gate": "not run",
+      "coverage": {
+        "main": 65,
+        "pr": null
+      },
+      "local": {
+        "measured": true,
+        "percent": 45.8,
+        "covered": 206,
+        "total": 450
+      },
+      "closed": true,
+      "branchDeleted": true
+    },
+    "tests:e6c35cde": {
+      "committed": true,
+      "files": [
+        "test/unit/backport_session.test.js"
+      ]
+    },
+    "tdone:e6c35cde": {
+      "key": "e6c35cde",
+      "kind": "tests",
+      "path": "lib/backport_session.js",
+      "url": "https://github.com/Swayam13-exe/node-core-utils/pull/9",
+      "tests": "passed",
+      "branch": "crew/tests-e6c35cde",
+      "status": "pull_request",
+      "gate": "OK",
+      "coverage": {
+        "main": 0,
+        "pr": null
+      },
+      "local": {
+        "measured": true,
+        "percent": 43,
+        "covered": 130,
+        "total": 302
+      }
+    }
+  },
+  "cycle": 2
+}

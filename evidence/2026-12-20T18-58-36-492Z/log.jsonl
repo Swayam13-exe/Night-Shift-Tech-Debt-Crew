@@ -1,0 +1,68 @@
+{"time":"2026-12-20T18:58:36.494Z","agent":"crew","event":"tools","message":"Using git at C:\\Program Files\\Git\\cmd\\git.exe and tirion at C:\\Users\\Swayam\\AppData\\Local\\Programs\\tirion\\tirion.exe","data":{"git":"C:\\Program Files\\Git\\cmd\\git.exe","tirion":"C:\\Users\\Swayam\\AppData\\Local\\Programs\\tirion\\tirion.exe"}}
+{"time":"2026-12-20T18:58:36.498Z","agent":"crew","event":"start","message":"Starting run 2026-12-20T18-58-36-492Z"}
+{"time":"2026-12-20T18:58:50.109Z","agent":"crew","event":"cleaned","message":"Removed the work folders of earlier runs"}
+{"time":"2026-12-20T19:00:15.432Z","agent":"crew","event":"baseline","message":"Clean base has 3 failing tests, which a fix may not add to"}
+{"time":"2026-12-20T19:00:20.297Z","agent":"planner","event":"skip","message":"Skipped lib/prepare_release.js (tests job): too many uncovered lines (735, cap 300)"}
+{"time":"2026-12-20T19:00:20.298Z","agent":"planner","event":"skip","message":"Skipped lib/landing_session.js (tests job): too many uncovered lines (494, cap 300)"}
+{"time":"2026-12-20T19:00:20.299Z","agent":"planner","event":"skip","message":"Skipped lib/promote_release.js (tests job): too many uncovered lines (435, cap 300)"}
+{"time":"2026-12-20T19:00:20.304Z","agent":"planner","event":"skip","message":"Skipped lib/update_security_release.js (tests job): too many uncovered lines (374, cap 300)"}
+{"time":"2026-12-20T19:00:20.305Z","agent":"planner","event":"skip","message":"Skipped bin/ncu-ci.js (tests job): too many uncovered lines (347, cap 300)"}
+{"time":"2026-12-20T19:00:20.306Z","agent":"planner","event":"skip","message":"Skipped lib/prepare_security.js (tests job): too many uncovered lines (310, cap 300)"}
+{"time":"2026-12-20T19:00:20.307Z","agent":"planner","event":"skip","message":"Skipped lib/security_blog.js (tests job): an open pull request already changes this file"}
+{"time":"2026-12-20T19:00:20.308Z","agent":"planner","event":"skip","message":"Skipped lib/ci/ci_type_parser.js (tests job): an open pull request already changes this file"}
+{"time":"2026-12-20T19:00:20.310Z","agent":"tests","event":"ranked","message":"Tests job: 40 files selected, 8 skipped, 38 below 10 uncovered lines"}
+{"time":"2026-12-20T19:00:20.312Z","agent":"tests_scout","event":"handoff","message":"tests-discover-1: step succeeded"}
+{"time":"2026-12-20T19:00:20.639Z","agent":"tester","event":"start","message":"Handing tests for lib/request.js (280 uncovered lines) to Tirion"}
+{"time":"2026-12-20T19:01:05.011Z","agent":"crew","event":"tools","message":"Using git at C:\\Program Files\\Git\\cmd\\git.exe and tirion at C:\\Users\\Swayam\\AppData\\Local\\Programs\\tirion\\tirion.exe","data":{"git":"C:\\Program Files\\Git\\cmd\\git.exe","tirion":"C:\\Users\\Swayam\\AppData\\Local\\Programs\\tirion\\tirion.exe"}}
+{"time":"2026-12-20T19:01:05.015Z","agent":"crew","event":"reaped","message":"1 recorded process(es) had already ended"}
+{"time":"2026-12-20T19:01:05.018Z","agent":"crew","event":"resume","message":"Resuming run 2026-12-20T18-58-36-492Z (2 steps already saved)"}
+{"time":"2026-12-20T19:01:07.084Z","agent":"crew","event":"cleaned","message":"Removed the work folders of earlier runs"}
+{"time":"2026-12-20T19:01:07.085Z","agent":"crew","event":"resumed","message":"Test baseline already done, skipped (resumed)"}
+{"time":"2026-12-20T19:01:07.101Z","agent":"tests","event":"resumed","message":"Cycle 1: tests scout already done, skipped (resumed)"}
+{"time":"2026-12-20T19:01:07.104Z","agent":"tests_scout","event":"handoff","message":"tests-discover-1: step succeeded"}
+{"time":"2026-12-20T19:01:07.549Z","agent":"tester","event":"start","message":"Handing tests for lib/request.js (280 uncovered lines) to Tirion"}
+{"time":"2026-12-20T19:01:47.665Z","agent":"tester","event":"done","message":"Test job: committed tests on crew/tests-41e80259"}
+{"time":"2026-12-20T19:01:47.864Z","agent":"test_verifier","event":"failed","message":"Test job: lib/request.js: tests not run, gate not run. the new tests do not load lib/request.js","data":{"key":"41e80259","kind":"tests","path":"lib/request.js","status":"failed","reason":"the new tests do not load lib/request.js","tests":"not run","gate":"not run","branch":"crew/tests-41e80259"}}
+{"time":"2026-12-20T19:01:47.866Z","agent":"tester","event":"handoff","message":"tests-41e80259: step succeeded"}
+{"time":"2026-12-20T19:01:47.868Z","agent":"test_verifier","event":"handoff","message":"tests-41e80259: step succeeded"}
+{"time":"2026-12-20T19:01:48.248Z","agent":"tester","event":"start","message":"Handing tests for lib/session.js (270 uncovered lines) to Tirion"}
+{"time":"2026-12-20T19:02:14.985Z","agent":"crew","event":"tools","message":"Using git at C:\\Program Files\\Git\\cmd\\git.exe and tirion at C:\\Users\\Swayam\\AppData\\Local\\Programs\\tirion\\tirion.exe","data":{"git":"C:\\Program Files\\Git\\cmd\\git.exe","tirion":"C:\\Users\\Swayam\\AppData\\Local\\Programs\\tirion\\tirion.exe"}}
+{"time":"2026-12-20T19:02:14.988Z","agent":"crew","event":"reaped","message":"1 recorded process(es) had already ended"}
+{"time":"2026-12-20T19:02:14.993Z","agent":"crew","event":"resume","message":"Resuming run 2026-12-20T18-58-36-492Z (4 steps already saved)"}
+{"time":"2026-12-20T19:02:19.020Z","agent":"crew","event":"cleaned","message":"Removed the work folders of earlier runs"}
+{"time":"2026-12-20T19:02:19.022Z","agent":"crew","event":"resumed","message":"Test baseline already done, skipped (resumed)"}
+{"time":"2026-12-20T19:02:19.040Z","agent":"tests","event":"resumed","message":"Cycle 1: tests scout already done, skipped (resumed)"}
+{"time":"2026-12-20T19:02:19.043Z","agent":"tests_scout","event":"handoff","message":"tests-discover-1: step succeeded"}
+{"time":"2026-12-20T19:02:19.044Z","agent":"crew","event":"resumed","message":"1 test file(s) already finished in cycle 1, skipped (resumed)"}
+{"time":"2026-12-20T19:02:21.270Z","agent":"tester","event":"start","message":"Handing tests for lib/session.js (270 uncovered lines) to Tirion"}
+{"time":"2026-12-20T19:03:13.387Z","agent":"tester","event":"done","message":"Test job: committed tests on crew/tests-dcc5d118"}
+{"time":"2026-12-20T19:03:13.753Z","agent":"test_verifier","event":"failed","message":"Test job: lib/session.js: tests failed, gate not run. test/unit/session.test.js failed when run alone (run 1 of 2)","data":{"key":"dcc5d118","kind":"tests","path":"lib/session.js","status":"failed","reason":"test/unit/session.test.js failed when run alone (run 1 of 2)","tests":"failed","gate":"not run","branch":"crew/tests-dcc5d118","detail":"✖ cleanFiles() removes session and pull dir only for matching prid (7.255ms)"}}
+{"time":"2026-12-20T19:03:13.754Z","agent":"tester","event":"handoff","message":"tests-dcc5d118: step succeeded"}
+{"time":"2026-12-20T19:03:13.756Z","agent":"test_verifier","event":"handoff","message":"tests-dcc5d118: step succeeded"}
+{"time":"2026-12-20T19:03:14.147Z","agent":"tester","event":"start","message":"Handing tests for components/git/security.js (181 uncovered lines) to Tirion"}
+{"time":"2026-12-20T19:03:50.220Z","agent":"tester","event":"done","message":"Test job: committed tests on crew/tests-09bc35e6"}
+{"time":"2026-12-20T19:03:50.863Z","agent":"test_verifier","event":"failed","message":"Test job: components/git/security.js: tests failed, gate not run. test/unit/security_command.test.js failed when run alone (run 1 of 2)","data":{"key":"09bc35e6","kind":"tests","path":"components/git/security.js","status":"failed","reason":"test/unit/security_command.test.js failed when run alone (run 1 of 2)","tests":"failed","gate":"not run","branch":"crew/tests-09bc35e6","detail":"✖ registers all security options and examples (1.555ms)"}}
+{"time":"2026-12-20T19:03:50.864Z","agent":"tester","event":"handoff","message":"tests-09bc35e6: step succeeded"}
+{"time":"2026-12-20T19:03:50.865Z","agent":"test_verifier","event":"handoff","message":"tests-09bc35e6: step succeeded"}
+{"time":"2026-12-20T19:03:51.230Z","agent":"tester","event":"start","message":"Handing tests for lib/security-release/security-release.js (170 uncovered lines) to Tirion"}
+{"time":"2026-12-20T19:04:27.474Z","agent":"tester","event":"done","message":"Test job: committed tests on crew/tests-beadb4c7"}
+{"time":"2026-12-20T19:06:30.971Z","agent":"test_verifier","event":"failed","message":"Test job: lib/security-release/security-release.js: tests passed, gate not run. https://github.com/Swayam13-exe/node-core-utils/pull/8","data":{"key":"beadb4c7","kind":"tests","path":"lib/security-release/security-release.js","url":"https://github.com/Swayam13-exe/node-core-utils/pull/8","tests":"passed","branch":"crew/tests-beadb4c7","status":"failed","reason":"required checks failed: Lint using ESLint","gate":"not run","coverage":{"main":65,"pr":null},"local":{"measured":true,"percent":45.8,"covered":206,"total":450},"closed":true,"branchDeleted":true}}
+{"time":"2026-12-20T19:06:30.973Z","agent":"tester","event":"handoff","message":"tests-beadb4c7: step succeeded"}
+{"time":"2026-12-20T19:06:30.975Z","agent":"test_verifier","event":"handoff","message":"tests-beadb4c7: step succeeded"}
+{"time":"2026-12-20T19:06:31.302Z","agent":"tester","event":"start","message":"Handing tests for lib/backport_session.js (128 uncovered lines) to Tirion"}
+{"time":"2026-12-20T19:07:16.655Z","agent":"tester","event":"done","message":"Test job: committed tests on crew/tests-e6c35cde"}
+{"time":"2026-12-20T19:07:51.333Z","agent":"crew","event":"tools","message":"Using git at C:\\Program Files\\Git\\cmd\\git.exe and tirion at C:\\Users\\Swayam\\AppData\\Local\\Programs\\tirion\\tirion.exe","data":{"git":"C:\\Program Files\\Git\\cmd\\git.exe","tirion":"C:\\Users\\Swayam\\AppData\\Local\\Programs\\tirion\\tirion.exe"}}
+{"time":"2026-12-20T19:07:51.336Z","agent":"crew","event":"reaped","message":"1 recorded process(es) had already ended"}
+{"time":"2026-12-20T19:07:51.340Z","agent":"crew","event":"resume","message":"Resuming run 2026-12-20T18-58-36-492Z (11 steps already saved)"}
+{"time":"2026-12-20T19:07:59.469Z","agent":"crew","event":"cleaned","message":"Removed the work folders of earlier runs"}
+{"time":"2026-12-20T19:07:59.470Z","agent":"crew","event":"resumed","message":"Test baseline already done, skipped (resumed)"}
+{"time":"2026-12-20T19:07:59.486Z","agent":"tests","event":"resumed","message":"Cycle 1: tests scout already done, skipped (resumed)"}
+{"time":"2026-12-20T19:07:59.489Z","agent":"tests_scout","event":"handoff","message":"tests-discover-1: step succeeded"}
+{"time":"2026-12-20T19:07:59.490Z","agent":"crew","event":"resumed","message":"4 test file(s) already finished in cycle 1, skipped (resumed)"}
+{"time":"2026-12-20T19:07:59.493Z","agent":"tester","event":"resumed","message":"Test job: tests for lib/backport_session.js (e6c35cde) already done, skipped (resumed)"}
+{"time":"2026-12-20T19:12:53.097Z","agent":"test_verifier","event":"pull_request","message":"Test job: lib/backport_session.js: tests passed, gate OK. https://github.com/Swayam13-exe/node-core-utils/pull/9","data":{"key":"e6c35cde","kind":"tests","path":"lib/backport_session.js","url":"https://github.com/Swayam13-exe/node-core-utils/pull/9","tests":"passed","branch":"crew/tests-e6c35cde","status":"pull_request","gate":"OK","coverage":{"main":0,"pr":null},"local":{"measured":true,"percent":43,"covered":130,"total":302}}}
+{"time":"2026-12-20T19:12:53.100Z","agent":"tester","event":"handoff","message":"tests-e6c35cde: step succeeded"}
+{"time":"2026-12-20T19:12:53.102Z","agent":"test_verifier","event":"handoff","message":"tests-e6c35cde: step succeeded"}
+{"time":"2026-12-20T19:12:53.104Z","agent":"crew","event":"finished","message":"Run finished: the limit of 1 verified test pull requests was reached"}
+{"time":"2026-12-20T19:12:56.366Z","agent":"reporter","event":"handoff","message":"report: step succeeded"}
+{"time":"2026-12-20T19:12:56.367Z","agent":"reporter","event":"report","message":"Wrote C:\\Hackathons\\Night-Shift-Tech-Debt-Crew\\runs\\2026-12-20T18-58-36-492Z\\report.md"}

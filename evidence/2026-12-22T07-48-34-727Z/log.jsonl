@@ -1,0 +1,237 @@
+{"time":"2026-12-22T07:48:34.730Z","agent":"crew","event":"tools","message":"Using git at C:\\Program Files\\Git\\cmd\\git.exe and tirion at C:\\Users\\Swayam\\AppData\\Local\\Programs\\tirion\\tirion.exe","data":{"git":"C:\\Program Files\\Git\\cmd\\git.exe","tirion":"C:\\Users\\Swayam\\AppData\\Local\\Programs\\tirion\\tirion.exe"}}
+{"time":"2026-12-22T07:48:34.734Z","agent":"crew","event":"start","message":"Starting run 2026-12-22T07-48-34-727Z"}
+{"time":"2026-12-22T07:48:42.929Z","agent":"crew","event":"cleaned","message":"Removed the work folders of earlier runs"}
+{"time":"2026-12-22T07:49:39.458Z","agent":"crew","event":"baseline","message":"Clean base has 3 failing tests, which a fix may not add to"}
+{"time":"2026-12-22T07:49:40.815Z","agent":"scout","event":"ranked","message":"Ranked 44 open issues"}
+{"time":"2026-12-22T07:49:43.692Z","agent":"planner","event":"skip","message":"Skipped lib/update-v8/backport.js (AaKIGEBmXthv7QmzzZCi): no tests cover the file and the rule is not a mechanical one"}
+{"time":"2026-12-22T07:49:43.694Z","agent":"planner","event":"skip","message":"Skipped components/git/security.js (AaKIGEGuXthv7QmzzZDE): no tests cover the file and the rule is not a mechanical one"}
+{"time":"2026-12-22T07:49:43.697Z","agent":"planner","event":"skip","message":"Skipped components/git/security.js (AaKIGEGuXthv7QmzzZDF): no tests cover the file and the rule is not a mechanical one"}
+{"time":"2026-12-22T07:49:43.700Z","agent":"planner","event":"skip","message":"Skipped components/git/security.js (AaKIGEGuXthv7QmzzZDG): no tests cover the file and the rule is not a mechanical one"}
+{"time":"2026-12-22T07:49:43.702Z","agent":"planner","event":"skip","message":"Skipped components/git/security.js (AaKIGEGuXthv7QmzzZDH): no tests cover the file and the rule is not a mechanical one"}
+{"time":"2026-12-22T07:49:43.704Z","agent":"planner","event":"skip","message":"Skipped components/git/security.js (AaKIGEGuXthv7QmzzZDI): no tests cover the file and the rule is not a mechanical one"}
+{"time":"2026-12-22T07:49:43.706Z","agent":"planner","event":"skip","message":"Skipped components/git/security.js (AaKIGEGuXthv7QmzzZDJ): no tests cover the file and the rule is not a mechanical one"}
+{"time":"2026-12-22T07:49:43.708Z","agent":"planner","event":"skip","message":"Skipped lib/update-v8/updateCrates.js (AaKIRefZc3g5xRSEjH38): no tests cover the file and the rule is not a mechanical one"}
+{"time":"2026-12-22T07:49:43.709Z","agent":"planner","event":"skip","message":"Skipped lib/run.js (AaKIGEFIXthv7QmzzZC5): rule is not on the allowlist for this target"}
+{"time":"2026-12-22T07:49:43.711Z","agent":"planner","event":"skip","message":"Skipped lib/promote_release.js (AaKIGEGnXthv7QmzzZDC): rule is not on the allowlist for this target"}
+{"time":"2026-12-22T07:49:43.713Z","agent":"planner","event":"skip","message":"Skipped components/git/wpt.js (AaKIGEGqXthv7QmzzZDD): rule is not on the allowlist for this target"}
+{"time":"2026-12-22T07:49:43.715Z","agent":"planner","event":"skip","message":"Skipped components/git/security.js (AaKIGEGuXthv7QmzzZDK): rule is not on the allowlist for this target"}
+{"time":"2026-12-22T07:49:43.717Z","agent":"planner","event":"skip","message":"Skipped lib/voting_session.js (AaKIRehOc3g5xRSEjH39): rule is not on the allowlist for this target"}
+{"time":"2026-12-22T07:49:43.719Z","agent":"planner","event":"skip","message":"Skipped lib/update-v8/deps.js (AaKIGEDUXthv7QmzzZCq): rule is not on the allowlist for this target"}
+{"time":"2026-12-22T07:49:43.721Z","agent":"planner","event":"skip","message":"Skipped lib/utils.js (AaKIGEFdXthv7QmzzZC6): rule is not on the allowlist for this target"}
+{"time":"2026-12-22T07:49:43.722Z","agent":"planner","event":"skip","message":"Skipped lib/proxy.js (AaKIGEGIXthv7QmzzZC_): rule is not on the allowlist for this target"}
+{"time":"2026-12-22T07:49:43.724Z","agent":"planner","event":"skip","message":"Skipped lib/ci/resume_ci.js (AaKIGEE-Xthv7QmzzZC0): rule is not on the allowlist for this target"}
+{"time":"2026-12-22T07:49:43.726Z","agent":"planner","event":"skip","message":"Skipped lib/ci/run_ci.js (AaKIGEEdXthv7QmzzZCu): rule is not on the allowlist for this target"}
+{"time":"2026-12-22T07:49:43.728Z","agent":"planner","event":"skip","message":"Skipped lib/verbosity.js (AaKIGEFCXthv7QmzzZC2): rule is not on the allowlist for this target"}
+{"time":"2026-12-22T07:49:43.730Z","agent":"planner","event":"skip","message":"Skipped lib/ci/ci_type_parser.js (AaKIGEEgXthv7QmzzZCw): rule is not on the allowlist for this target"}
+{"time":"2026-12-22T07:49:43.732Z","agent":"planner","event":"skip","message":"Skipped lib/update-v8/deps.js (AaKIGEDUXthv7QmzzZCp): rule is not on the allowlist for this target"}
+{"time":"2026-12-22T07:49:43.734Z","agent":"planner","event":"skip","message":"Skipped lib/ci/ci_failure_parser.js (AaKIGEEbXthv7QmzzZCt): rule is not on the allowlist for this target"}
+{"time":"2026-12-22T07:49:43.736Z","agent":"planner","event":"skip","message":"Skipped lib/ci/build-types/benchmark_run.js (AaKIGEECXthv7QmzzZCs): rule is not on the allowlist for this target"}
+{"time":"2026-12-22T07:49:43.738Z","agent":"planner","event":"skip","message":"Skipped lib/ci/failure_file_scanner.js (AaKIGEEiXthv7QmzzZCy): rule is not on the allowlist for this target"}
+{"time":"2026-12-22T07:49:43.739Z","agent":"planner","event":"skip","message":"Skipped lib/ci/failure_file_scanner.js (AaKIGEEiXthv7QmzzZCz): rule is not on the allowlist for this target"}
+{"time":"2026-12-22T07:49:43.741Z","agent":"planner","event":"skip","message":"Skipped lib/team_info.js (AaKIGEFAXthv7QmzzZC1): rule is not on the allowlist for this target"}
+{"time":"2026-12-22T07:49:43.743Z","agent":"planner","event":"skip","message":"Skipped lib/backport_session.js (AaKIGEFGXthv7QmzzZC4): rule is not on the allowlist for this target"}
+{"time":"2026-12-22T07:49:43.744Z","agent":"planner","event":"skip","message":"Skipped lib/auth.js (AaKIGEFzXthv7QmzzZC-): rule is not on the allowlist for this target"}
+{"time":"2026-12-22T07:49:43.746Z","agent":"planner","event":"skip","message":"Skipped lib/update-v8/backport.js (AaKIGEBmXthv7QmzzZCj): no tests cover the file and the rule is not a mechanical one"}
+{"time":"2026-12-22T07:49:43.748Z","agent":"planner","event":"skip","message":"Skipped lib/update-v8/majorUpdate.js (AaKIGED9Xthv7QmzzZCr): no tests cover the file and the rule is not a mechanical one"}
+{"time":"2026-12-22T07:49:43.749Z","agent":"planner","event":"skip","message":"Skipped lib/update-v8/util.js (AaKIGEDTXthv7QmzzZCl): no tests cover the file and the rule is not a mechanical one"}
+{"time":"2026-12-22T07:49:43.751Z","agent":"planner","event":"skip","message":"Skipped lib/update-v8/util.js (AaKIGEDTXthv7QmzzZCm): no tests cover the file and the rule is not a mechanical one"}
+{"time":"2026-12-22T07:49:43.752Z","agent":"planner","event":"skip","message":"Skipped lib/update-v8/util.js (AaKIGEDTXthv7QmzzZCn): no tests cover the file and the rule is not a mechanical one"}
+{"time":"2026-12-22T07:49:43.754Z","agent":"planner","event":"skip","message":"Skipped lib/update-v8/util.js (AaKIGEDTXthv7QmzzZCo): no tests cover the file and the rule is not a mechanical one"}
+{"time":"2026-12-22T07:49:43.756Z","agent":"planner","event":"skip","message":"Skipped lib/backport_session.js (AaKIGEFGXthv7QmzzZC3): no tests cover the file and the rule is not a mechanical one"}
+{"time":"2026-12-22T07:49:43.757Z","agent":"planner","event":"skip","message":"Skipped components/git/security.js (AaKIGEGuXthv7QmzzZDL): no tests cover the file and the rule is not a mechanical one"}
+{"time":"2026-12-22T07:49:43.759Z","agent":"planner","event":"skip","message":"Skipped lib/cli.js (AaKIGEFvXthv7QmzzZC7): rule is not on the allowlist for this target"}
+{"time":"2026-12-22T07:49:43.761Z","agent":"planner","event":"skip","message":"Skipped lib/auth.js (AaKIGEFzXthv7QmzzZC9): rule is not on the allowlist for this target"}
+{"time":"2026-12-22T07:49:43.762Z","agent":"planner","event":"rules","message":"Rules approved 6, skipped 38"}
+{"time":"2026-12-22T07:49:43.768Z","agent":"scout","event":"handoff","message":"discover-1: step succeeded"}
+{"time":"2026-12-22T07:49:43.770Z","agent":"planner_rules","event":"handoff","message":"discover-1: step succeeded"}
+{"time":"2026-12-22T07:49:44.832Z","agent":"planner","event":"handoff","message":"veto-1: step succeeded"}
+{"time":"2026-12-22T07:49:45.323Z","agent":"planner","event":"skip","message":"Skipped lib/ci/failure_aggregator.js (AaKIGEEfXthv7QmzzZCv): already has a pull request"}
+{"time":"2026-12-22T07:49:45.854Z","agent":"planner","event":"skip","message":"Skipped lib/update-v8/common.js (AaKIGEDQXthv7QmzzZCk): already has a pull request"}
+{"time":"2026-12-22T07:49:46.276Z","agent":"planner","event":"skip","message":"Skipped lib/ci/ci_type_parser.js (AaKIGEEgXthv7QmzzZCx): already has a pull request"}
+{"time":"2026-12-22T07:49:46.735Z","agent":"planner","event":"skip","message":"Skipped lib/links.js (AaKIGEFwXthv7QmzzZC8): already has a pull request"}
+{"time":"2026-12-22T07:49:47.135Z","agent":"planner","event":"skip","message":"Skipped lib/security_blog.js (AaKIGEGjXthv7QmzzZDA): already has a pull request"}
+{"time":"2026-12-22T07:49:47.550Z","agent":"planner","event":"skip","message":"Skipped lib/security_blog.js (AaKIGEGjXthv7QmzzZDB): already has a pull request"}
+{"time":"2026-12-22T07:49:52.162Z","agent":"planner","event":"skip","message":"Skipped lib/prepare_release.js (tests job): too many uncovered lines (735, cap 300)"}
+{"time":"2026-12-22T07:49:52.163Z","agent":"planner","event":"skip","message":"Skipped lib/landing_session.js (tests job): too many uncovered lines (494, cap 300)"}
+{"time":"2026-12-22T07:49:52.164Z","agent":"planner","event":"skip","message":"Skipped lib/promote_release.js (tests job): too many uncovered lines (435, cap 300)"}
+{"time":"2026-12-22T07:49:52.166Z","agent":"planner","event":"skip","message":"Skipped lib/update_security_release.js (tests job): too many uncovered lines (374, cap 300)"}
+{"time":"2026-12-22T07:49:52.167Z","agent":"planner","event":"skip","message":"Skipped bin/ncu-ci.js (tests job): too many uncovered lines (347, cap 300)"}
+{"time":"2026-12-22T07:49:52.168Z","agent":"planner","event":"skip","message":"Skipped lib/prepare_security.js (tests job): too many uncovered lines (310, cap 300)"}
+{"time":"2026-12-22T07:49:52.169Z","agent":"planner","event":"skip","message":"Skipped lib/security_blog.js (tests job): an open pull request already changes this file"}
+{"time":"2026-12-22T07:49:52.170Z","agent":"planner","event":"skip","message":"Skipped lib/ci/ci_type_parser.js (tests job): an open pull request already changes this file"}
+{"time":"2026-12-22T07:49:52.171Z","agent":"tests","event":"ranked","message":"Tests job: 40 files selected, 8 skipped, 29 below 5 uncovered lines"}
+{"time":"2026-12-22T07:49:52.178Z","agent":"tests_scout","event":"handoff","message":"tests-discover-1: step succeeded"}
+{"time":"2026-12-22T07:49:52.515Z","agent":"tester","event":"start","message":"Handing tests for lib/request.js (280 uncovered lines) to Tirion"}
+{"time":"2026-12-22T07:50:35.423Z","agent":"tester","event":"done","message":"Test job: committed tests on crew/tests-41e80259"}
+{"time":"2026-12-22T07:51:30.104Z","agent":"tester","event":"repair","message":"Test job: one repair of the tests for lib/request.js: lint failed: @stylistic/operator-linebreak at test/unit/request.test.js:362"}
+{"time":"2026-12-22T07:56:38.255Z","agent":"test_verifier","event":"pull_request","message":"Test job: lib/request.js: tests passed, gate OK. https://github.com/Swayam13-exe/node-core-utils/pull/12","data":{"key":"41e80259","kind":"tests","path":"lib/request.js","url":"https://github.com/Swayam13-exe/node-core-utils/pull/12","tests":"passed","branch":"crew/tests-41e80259","status":"pull_request","gate":"OK","coverage":{"main":54.8,"pr":null},"local":{"measured":true,"percent":65.8,"covered":374,"total":568},"repaired":true}}
+{"time":"2026-12-22T07:56:38.260Z","agent":"tester","event":"handoff","message":"tests-41e80259: step succeeded"}
+{"time":"2026-12-22T07:56:38.263Z","agent":"test_verifier","event":"handoff","message":"tests-41e80259: step succeeded"}
+{"time":"2026-12-22T07:56:39.037Z","agent":"planner","event":"skip","message":"Skipped lib/session.js (tests job): already has a pull request"}
+{"time":"2026-12-22T07:56:39.821Z","agent":"planner","event":"skip","message":"Skipped components/git/security.js (tests job): already has a pull request"}
+{"time":"2026-12-22T07:56:40.574Z","agent":"planner","event":"skip","message":"Skipped lib/security-release/security-release.js (tests job): already has a pull request"}
+{"time":"2026-12-22T07:56:41.043Z","agent":"planner","event":"skip","message":"Skipped lib/backport_session.js (tests job): already has a pull request"}
+{"time":"2026-12-22T07:56:41.418Z","agent":"tester","event":"start","message":"Handing tests for lib/update-v8/backport.js (109 uncovered lines) to Tirion"}
+{"time":"2026-12-22T07:57:24.767Z","agent":"tester","event":"done","message":"Test job: committed tests on crew/tests-a69f0932"}
+{"time":"2026-12-22T08:02:34.811Z","agent":"test_verifier","event":"pull_request","message":"Test job: lib/update-v8/backport.js: tests passed, gate OK. https://github.com/Swayam13-exe/node-core-utils/pull/13","data":{"key":"a69f0932","kind":"tests","path":"lib/update-v8/backport.js","url":"https://github.com/Swayam13-exe/node-core-utils/pull/13","tests":"passed","branch":"crew/tests-a69f0932","status":"pull_request","gate":"OK","coverage":{"main":0,"pr":null},"local":{"measured":true,"percent":62.4,"covered":191,"total":306}}}
+{"time":"2026-12-22T08:02:34.822Z","agent":"tester","event":"handoff","message":"tests-a69f0932: step succeeded"}
+{"time":"2026-12-22T08:02:34.826Z","agent":"test_verifier","event":"handoff","message":"tests-a69f0932: step succeeded"}
+{"time":"2026-12-22T08:02:35.265Z","agent":"tester","event":"start","message":"Handing tests for lib/cherry_pick.js (96 uncovered lines) to Tirion"}
+{"time":"2026-12-22T08:03:08.521Z","agent":"tester","event":"done","message":"Test job: committed tests on crew/tests-47493db4"}
+{"time":"2026-12-22T08:07:49.670Z","agent":"test_verifier","event":"pull_request","message":"Test job: lib/cherry_pick.js: tests passed, gate OK. https://github.com/Swayam13-exe/node-core-utils/pull/14","data":{"key":"47493db4","kind":"tests","path":"lib/cherry_pick.js","url":"https://github.com/Swayam13-exe/node-core-utils/pull/14","tests":"passed","branch":"crew/tests-47493db4","status":"pull_request","gate":"OK","coverage":{"main":45.6,"pr":null},"local":{"measured":true,"percent":56.3,"covered":98,"total":174}}}
+{"time":"2026-12-22T08:07:49.677Z","agent":"tester","event":"handoff","message":"tests-47493db4: step succeeded"}
+{"time":"2026-12-22T08:07:49.680Z","agent":"test_verifier","event":"handoff","message":"tests-47493db4: step succeeded"}
+{"time":"2026-12-22T08:07:50.056Z","agent":"tester","event":"start","message":"Handing tests for lib/update-v8/updateCrates.js (95 uncovered lines) to Tirion"}
+{"time":"2026-12-22T08:08:38.588Z","agent":"tester","event":"done","message":"Test job: committed tests on crew/tests-ea9b7377"}
+{"time":"2026-12-22T08:08:38.981Z","agent":"tester","event":"repair","message":"Test job: one repair of the tests for lib/update-v8/updateCrates.js: test/unit/update_v8_update_crates.test.js failed when run alone (run 1 of 2)"}
+{"time":"2026-12-22T08:09:27.250Z","agent":"test_verifier","event":"failed","message":"Test job: lib/update-v8/updateCrates.js: tests passed, gate not run. lint failed: @stylistic/max-len at test/unit/update_v8_update_crates.test.js:34","data":{"key":"ea9b7377","kind":"tests","path":"lib/update-v8/updateCrates.js","status":"failed","reason":"lint failed: @stylistic/max-len at test/unit/update_v8_update_crates.test.js:34","tests":"passed","gate":"not run","branch":"crew/tests-ea9b7377","repaired":true}}
+{"time":"2026-12-22T08:09:27.253Z","agent":"tester","event":"handoff","message":"tests-ea9b7377: step succeeded"}
+{"time":"2026-12-22T08:09:27.254Z","agent":"test_verifier","event":"handoff","message":"tests-ea9b7377: step succeeded"}
+{"time":"2026-12-22T08:09:27.727Z","agent":"tester","event":"start","message":"Handing tests for components/git/release.js (79 uncovered lines) to Tirion"}
+{"time":"2026-12-22T08:09:56.611Z","agent":"tester","event":"done","message":"Test job: committed tests on crew/tests-f6726292"}
+{"time":"2026-12-22T08:14:49.213Z","agent":"test_verifier","event":"pull_request","message":"Test job: components/git/release.js: tests passed, gate OK. https://github.com/Swayam13-exe/node-core-utils/pull/15","data":{"key":"f6726292","kind":"tests","path":"components/git/release.js","url":"https://github.com/Swayam13-exe/node-core-utils/pull/15","tests":"passed","branch":"crew/tests-f6726292","status":"pull_request","gate":"OK","coverage":{"main":0,"pr":null},"local":{"measured":true,"percent":48.4,"covered":109,"total":225}}}
+{"time":"2026-12-22T08:14:49.222Z","agent":"tester","event":"handoff","message":"tests-f6726292: step succeeded"}
+{"time":"2026-12-22T08:14:49.224Z","agent":"test_verifier","event":"handoff","message":"tests-f6726292: step succeeded"}
+{"time":"2026-12-22T08:14:49.580Z","agent":"tester","event":"start","message":"Handing tests for lib/wpt/index.js (79 uncovered lines) to Tirion"}
+{"time":"2026-12-22T08:15:26.218Z","agent":"tester","event":"done","message":"Test job: committed tests on crew/tests-9327547d"}
+{"time":"2026-12-22T08:19:46.963Z","agent":"test_verifier","event":"pull_request","message":"Test job: lib/wpt/index.js: tests passed, gate OK. https://github.com/Swayam13-exe/node-core-utils/pull/16","data":{"key":"9327547d","kind":"tests","path":"lib/wpt/index.js","url":"https://github.com/Swayam13-exe/node-core-utils/pull/16","tests":"passed","branch":"crew/tests-9327547d","status":"pull_request","gate":"OK","coverage":{"main":69.3,"pr":null},"local":{"measured":true,"percent":88.6,"covered":209,"total":236}}}
+{"time":"2026-12-22T08:19:46.971Z","agent":"tester","event":"handoff","message":"tests-9327547d: step succeeded"}
+{"time":"2026-12-22T08:19:46.973Z","agent":"test_verifier","event":"handoff","message":"tests-9327547d: step succeeded"}
+{"time":"2026-12-22T08:19:47.298Z","agent":"tester","event":"start","message":"Handing tests for components/git/land.js (71 uncovered lines) to Tirion"}
+{"time":"2026-12-22T08:20:15.513Z","agent":"tester","event":"done","message":"Test job: committed tests on crew/tests-3541b634"}
+{"time":"2026-12-22T08:25:08.006Z","agent":"test_verifier","event":"pull_request","message":"Test job: components/git/land.js: tests passed, gate OK. https://github.com/Swayam13-exe/node-core-utils/pull/17","data":{"key":"3541b634","kind":"tests","path":"components/git/land.js","url":"https://github.com/Swayam13-exe/node-core-utils/pull/17","tests":"passed","branch":"crew/tests-3541b634","status":"pull_request","gate":"OK","coverage":{"main":0,"pr":null},"local":{"measured":true,"percent":66.2,"covered":145,"total":219}}}
+{"time":"2026-12-22T08:25:08.013Z","agent":"tester","event":"handoff","message":"tests-3541b634: step succeeded"}
+{"time":"2026-12-22T08:25:08.015Z","agent":"test_verifier","event":"handoff","message":"tests-3541b634: step succeeded"}
+{"time":"2026-12-22T08:25:09.205Z","agent":"scout","event":"ranked","message":"Ranked 44 open issues"}
+{"time":"2026-12-22T08:25:09.246Z","agent":"planner","event":"rules","message":"Rules approved 0, skipped 0"}
+{"time":"2026-12-22T08:25:09.249Z","agent":"scout","event":"handoff","message":"discover-2: step succeeded"}
+{"time":"2026-12-22T08:25:09.250Z","agent":"planner_rules","event":"handoff","message":"discover-2: step succeeded"}
+{"time":"2026-12-22T08:25:09.255Z","agent":"crew","event":"waiting","message":"No job found work; waiting until 2026-12-22T08:45:09.253Z to scan again"}
+{"time":"2026-12-22T08:45:10.656Z","agent":"scout","event":"ranked","message":"Ranked 44 open issues"}
+{"time":"2026-12-22T08:45:10.723Z","agent":"planner","event":"rules","message":"Rules approved 0, skipped 0"}
+{"time":"2026-12-22T08:45:10.730Z","agent":"scout","event":"handoff","message":"discover-3: step succeeded"}
+{"time":"2026-12-22T08:45:10.733Z","agent":"planner_rules","event":"handoff","message":"discover-3: step succeeded"}
+{"time":"2026-12-22T08:45:10.741Z","agent":"crew","event":"waiting","message":"No job found work; waiting until 2026-12-22T09:05:10.737Z to scan again"}
+{"time":"2026-12-22T09:05:12.059Z","agent":"scout","event":"ranked","message":"Ranked 44 open issues"}
+{"time":"2026-12-22T09:05:12.126Z","agent":"planner","event":"rules","message":"Rules approved 0, skipped 0"}
+{"time":"2026-12-22T09:05:12.134Z","agent":"scout","event":"handoff","message":"discover-4: step succeeded"}
+{"time":"2026-12-22T09:05:12.136Z","agent":"planner_rules","event":"handoff","message":"discover-4: step succeeded"}
+{"time":"2026-12-22T09:05:12.145Z","agent":"crew","event":"waiting","message":"No job found work; waiting until 2026-12-22T09:25:12.142Z to scan again"}
+{"time":"2026-12-22T09:25:13.910Z","agent":"scout","event":"ranked","message":"Ranked 44 open issues"}
+{"time":"2026-12-22T09:25:13.976Z","agent":"planner","event":"rules","message":"Rules approved 0, skipped 0"}
+{"time":"2026-12-22T09:25:13.981Z","agent":"scout","event":"handoff","message":"discover-5: step succeeded"}
+{"time":"2026-12-22T09:25:13.983Z","agent":"planner_rules","event":"handoff","message":"discover-5: step succeeded"}
+{"time":"2026-12-22T09:25:13.993Z","agent":"crew","event":"waiting","message":"No job found work; waiting until 2026-12-22T09:45:13.987Z to scan again"}
+{"time":"2026-12-22T09:45:15.353Z","agent":"scout","event":"ranked","message":"Ranked 44 open issues"}
+{"time":"2026-12-22T09:45:15.426Z","agent":"planner","event":"rules","message":"Rules approved 0, skipped 0"}
+{"time":"2026-12-22T09:45:15.434Z","agent":"scout","event":"handoff","message":"discover-6: step succeeded"}
+{"time":"2026-12-22T09:45:15.437Z","agent":"planner_rules","event":"handoff","message":"discover-6: step succeeded"}
+{"time":"2026-12-22T09:45:15.451Z","agent":"crew","event":"waiting","message":"No job found work; waiting until 2026-12-22T10:05:15.443Z to scan again"}
+{"time":"2026-12-22T10:05:16.822Z","agent":"scout","event":"ranked","message":"Ranked 44 open issues"}
+{"time":"2026-12-22T10:05:16.892Z","agent":"planner","event":"rules","message":"Rules approved 0, skipped 0"}
+{"time":"2026-12-22T10:05:16.898Z","agent":"scout","event":"handoff","message":"discover-7: step succeeded"}
+{"time":"2026-12-22T10:05:16.900Z","agent":"planner_rules","event":"handoff","message":"discover-7: step succeeded"}
+{"time":"2026-12-22T10:05:16.910Z","agent":"crew","event":"waiting","message":"No job found work; waiting until 2026-12-22T10:25:16.905Z to scan again"}
+{"time":"2026-12-22T10:25:18.976Z","agent":"scout","event":"ranked","message":"Ranked 44 open issues"}
+{"time":"2026-12-22T10:25:19.028Z","agent":"planner","event":"rules","message":"Rules approved 0, skipped 0"}
+{"time":"2026-12-22T10:25:19.033Z","agent":"scout","event":"handoff","message":"discover-8: step succeeded"}
+{"time":"2026-12-22T10:25:19.035Z","agent":"planner_rules","event":"handoff","message":"discover-8: step succeeded"}
+{"time":"2026-12-22T10:25:19.046Z","agent":"crew","event":"waiting","message":"No job found work; waiting until 2026-12-22T10:45:19.039Z to scan again"}
+{"time":"2026-12-22T10:45:20.602Z","agent":"scout","event":"ranked","message":"Ranked 44 open issues"}
+{"time":"2026-12-22T10:45:20.670Z","agent":"planner","event":"rules","message":"Rules approved 0, skipped 0"}
+{"time":"2026-12-22T10:45:20.678Z","agent":"scout","event":"handoff","message":"discover-9: step succeeded"}
+{"time":"2026-12-22T10:45:20.680Z","agent":"planner_rules","event":"handoff","message":"discover-9: step succeeded"}
+{"time":"2026-12-22T10:45:20.692Z","agent":"crew","event":"waiting","message":"No job found work; waiting until 2026-12-22T11:05:20.686Z to scan again"}
+{"time":"2026-12-22T11:05:22.183Z","agent":"scout","event":"ranked","message":"Ranked 44 open issues"}
+{"time":"2026-12-22T11:05:22.257Z","agent":"planner","event":"rules","message":"Rules approved 0, skipped 0"}
+{"time":"2026-12-22T11:05:22.262Z","agent":"scout","event":"handoff","message":"discover-10: step succeeded"}
+{"time":"2026-12-22T11:05:22.264Z","agent":"planner_rules","event":"handoff","message":"discover-10: step succeeded"}
+{"time":"2026-12-22T11:05:22.277Z","agent":"crew","event":"waiting","message":"No job found work; waiting until 2026-12-22T11:25:22.270Z to scan again"}
+{"time":"2026-12-22T11:25:23.716Z","agent":"scout","event":"ranked","message":"Ranked 44 open issues"}
+{"time":"2026-12-22T11:25:23.761Z","agent":"planner","event":"rules","message":"Rules approved 0, skipped 0"}
+{"time":"2026-12-22T11:25:23.765Z","agent":"scout","event":"handoff","message":"discover-11: step succeeded"}
+{"time":"2026-12-22T11:25:23.767Z","agent":"planner_rules","event":"handoff","message":"discover-11: step succeeded"}
+{"time":"2026-12-22T11:25:23.774Z","agent":"crew","event":"waiting","message":"No job found work; waiting until 2026-12-22T11:45:23.770Z to scan again"}
+{"time":"2026-12-22T11:45:25.271Z","agent":"scout","event":"ranked","message":"Ranked 44 open issues"}
+{"time":"2026-12-22T11:45:25.311Z","agent":"planner","event":"rules","message":"Rules approved 0, skipped 0"}
+{"time":"2026-12-22T11:45:25.314Z","agent":"scout","event":"handoff","message":"discover-12: step succeeded"}
+{"time":"2026-12-22T11:45:25.316Z","agent":"planner_rules","event":"handoff","message":"discover-12: step succeeded"}
+{"time":"2026-12-22T11:45:25.322Z","agent":"crew","event":"waiting","message":"No job found work; waiting until 2026-12-22T12:05:25.318Z to scan again"}
+{"time":"2026-12-22T12:05:26.632Z","agent":"scout","event":"ranked","message":"Ranked 44 open issues"}
+{"time":"2026-12-22T12:05:26.674Z","agent":"planner","event":"rules","message":"Rules approved 0, skipped 0"}
+{"time":"2026-12-22T12:05:26.678Z","agent":"scout","event":"handoff","message":"discover-13: step succeeded"}
+{"time":"2026-12-22T12:05:26.679Z","agent":"planner_rules","event":"handoff","message":"discover-13: step succeeded"}
+{"time":"2026-12-22T12:05:26.685Z","agent":"crew","event":"waiting","message":"No job found work; waiting until 2026-12-22T12:25:26.682Z to scan again"}
+{"time":"2026-12-22T12:25:28.364Z","agent":"scout","event":"ranked","message":"Ranked 44 open issues"}
+{"time":"2026-12-22T12:25:28.405Z","agent":"planner","event":"rules","message":"Rules approved 0, skipped 0"}
+{"time":"2026-12-22T12:25:28.409Z","agent":"scout","event":"handoff","message":"discover-14: step succeeded"}
+{"time":"2026-12-22T12:25:28.411Z","agent":"planner_rules","event":"handoff","message":"discover-14: step succeeded"}
+{"time":"2026-12-22T12:25:28.417Z","agent":"crew","event":"waiting","message":"No job found work; waiting until 2026-12-22T12:45:28.413Z to scan again"}
+{"time":"2026-12-22T12:45:29.648Z","agent":"scout","event":"ranked","message":"Ranked 44 open issues"}
+{"time":"2026-12-22T12:45:29.686Z","agent":"planner","event":"rules","message":"Rules approved 0, skipped 0"}
+{"time":"2026-12-22T12:45:29.689Z","agent":"scout","event":"handoff","message":"discover-15: step succeeded"}
+{"time":"2026-12-22T12:45:29.690Z","agent":"planner_rules","event":"handoff","message":"discover-15: step succeeded"}
+{"time":"2026-12-22T12:45:29.696Z","agent":"crew","event":"waiting","message":"No job found work; waiting until 2026-12-22T13:05:29.693Z to scan again"}
+{"time":"2026-12-22T13:05:31.018Z","agent":"scout","event":"ranked","message":"Ranked 44 open issues"}
+{"time":"2026-12-22T13:05:31.060Z","agent":"planner","event":"rules","message":"Rules approved 0, skipped 0"}
+{"time":"2026-12-22T13:05:31.064Z","agent":"scout","event":"handoff","message":"discover-16: step succeeded"}
+{"time":"2026-12-22T13:05:31.065Z","agent":"planner_rules","event":"handoff","message":"discover-16: step succeeded"}
+{"time":"2026-12-22T13:05:31.072Z","agent":"crew","event":"waiting","message":"No job found work; waiting until 2026-12-22T13:25:31.068Z to scan again"}
+{"time":"2026-12-22T13:25:32.822Z","agent":"scout","event":"ranked","message":"Ranked 44 open issues"}
+{"time":"2026-12-22T13:25:32.863Z","agent":"planner","event":"rules","message":"Rules approved 0, skipped 0"}
+{"time":"2026-12-22T13:25:32.866Z","agent":"scout","event":"handoff","message":"discover-17: step succeeded"}
+{"time":"2026-12-22T13:25:32.867Z","agent":"planner_rules","event":"handoff","message":"discover-17: step succeeded"}
+{"time":"2026-12-22T13:25:32.874Z","agent":"crew","event":"waiting","message":"No job found work; waiting until 2026-12-22T13:45:32.870Z to scan again"}
+{"time":"2026-12-22T13:45:34.313Z","agent":"scout","event":"ranked","message":"Ranked 44 open issues"}
+{"time":"2026-12-22T13:45:34.357Z","agent":"planner","event":"rules","message":"Rules approved 0, skipped 0"}
+{"time":"2026-12-22T13:45:34.360Z","agent":"scout","event":"handoff","message":"discover-18: step succeeded"}
+{"time":"2026-12-22T13:45:34.362Z","agent":"planner_rules","event":"handoff","message":"discover-18: step succeeded"}
+{"time":"2026-12-22T13:45:34.368Z","agent":"crew","event":"waiting","message":"No job found work; waiting until 2026-12-22T14:05:34.364Z to scan again"}
+{"time":"2026-12-22T14:05:35.793Z","agent":"scout","event":"ranked","message":"Ranked 44 open issues"}
+{"time":"2026-12-22T14:05:35.837Z","agent":"planner","event":"rules","message":"Rules approved 0, skipped 0"}
+{"time":"2026-12-22T14:05:35.841Z","agent":"scout","event":"handoff","message":"discover-19: step succeeded"}
+{"time":"2026-12-22T14:05:35.842Z","agent":"planner_rules","event":"handoff","message":"discover-19: step succeeded"}
+{"time":"2026-12-22T14:05:35.850Z","agent":"crew","event":"waiting","message":"No job found work; waiting until 2026-12-22T14:25:35.844Z to scan again"}
+{"time":"2026-12-22T14:25:37.484Z","agent":"scout","event":"ranked","message":"Ranked 44 open issues"}
+{"time":"2026-12-22T14:25:37.527Z","agent":"planner","event":"rules","message":"Rules approved 0, skipped 0"}
+{"time":"2026-12-22T14:25:37.531Z","agent":"scout","event":"handoff","message":"discover-20: step succeeded"}
+{"time":"2026-12-22T14:25:37.532Z","agent":"planner_rules","event":"handoff","message":"discover-20: step succeeded"}
+{"time":"2026-12-22T14:25:37.540Z","agent":"crew","event":"waiting","message":"No job found work; waiting until 2026-12-22T14:45:37.535Z to scan again"}
+{"time":"2026-12-22T14:45:38.805Z","agent":"scout","event":"ranked","message":"Ranked 44 open issues"}
+{"time":"2026-12-22T14:45:38.845Z","agent":"planner","event":"rules","message":"Rules approved 0, skipped 0"}
+{"time":"2026-12-22T14:45:38.849Z","agent":"scout","event":"handoff","message":"discover-21: step succeeded"}
+{"time":"2026-12-22T14:45:38.850Z","agent":"planner_rules","event":"handoff","message":"discover-21: step succeeded"}
+{"time":"2026-12-22T14:45:38.858Z","agent":"crew","event":"waiting","message":"No job found work; waiting until 2026-12-22T15:05:38.853Z to scan again"}
+{"time":"2026-12-22T15:05:40.297Z","agent":"scout","event":"ranked","message":"Ranked 44 open issues"}
+{"time":"2026-12-22T15:05:40.340Z","agent":"planner","event":"rules","message":"Rules approved 0, skipped 0"}
+{"time":"2026-12-22T15:05:40.344Z","agent":"scout","event":"handoff","message":"discover-22: step succeeded"}
+{"time":"2026-12-22T15:05:40.345Z","agent":"planner_rules","event":"handoff","message":"discover-22: step succeeded"}
+{"time":"2026-12-22T15:05:40.352Z","agent":"crew","event":"waiting","message":"No job found work; waiting until 2026-12-22T15:25:40.347Z to scan again"}
+{"time":"2026-12-22T15:25:41.794Z","agent":"scout","event":"ranked","message":"Ranked 44 open issues"}
+{"time":"2026-12-22T15:25:41.860Z","agent":"planner","event":"rules","message":"Rules approved 0, skipped 0"}
+{"time":"2026-12-22T15:25:41.867Z","agent":"scout","event":"handoff","message":"discover-23: step succeeded"}
+{"time":"2026-12-22T15:25:41.869Z","agent":"planner_rules","event":"handoff","message":"discover-23: step succeeded"}
+{"time":"2026-12-22T15:25:41.885Z","agent":"crew","event":"waiting","message":"No job found work; waiting until 2026-12-22T15:45:41.873Z to scan again"}
+{"time":"2026-12-22T15:45:43.240Z","agent":"scout","event":"ranked","message":"Ranked 44 open issues"}
+{"time":"2026-12-22T15:45:43.309Z","agent":"planner","event":"rules","message":"Rules approved 0, skipped 0"}
+{"time":"2026-12-22T15:45:43.316Z","agent":"scout","event":"handoff","message":"discover-24: step succeeded"}
+{"time":"2026-12-22T15:45:43.318Z","agent":"planner_rules","event":"handoff","message":"discover-24: step succeeded"}
+{"time":"2026-12-22T15:45:43.330Z","agent":"crew","event":"waiting","message":"No job found work; waiting until 2026-12-22T16:05:43.323Z to scan again"}
+{"time":"2026-12-22T16:05:45.200Z","agent":"scout","event":"ranked","message":"Ranked 44 open issues"}
+{"time":"2026-12-22T16:05:45.289Z","agent":"planner","event":"rules","message":"Rules approved 0, skipped 0"}
+{"time":"2026-12-22T16:05:45.293Z","agent":"scout","event":"handoff","message":"discover-25: step succeeded"}
+{"time":"2026-12-22T16:05:45.295Z","agent":"planner_rules","event":"handoff","message":"discover-25: step succeeded"}
+{"time":"2026-12-22T16:05:45.317Z","agent":"crew","event":"waiting","message":"No job found work; waiting until 2026-12-22T16:25:45.302Z to scan again"}
+{"time":"2026-12-22T16:25:46.860Z","agent":"scout","event":"ranked","message":"Ranked 44 open issues"}
+{"time":"2026-12-22T16:25:46.934Z","agent":"planner","event":"rules","message":"Rules approved 0, skipped 0"}
+{"time":"2026-12-22T16:25:46.941Z","agent":"scout","event":"handoff","message":"discover-26: step succeeded"}
+{"time":"2026-12-22T16:25:46.943Z","agent":"planner_rules","event":"handoff","message":"discover-26: step succeeded"}
+{"time":"2026-12-22T16:25:46.960Z","agent":"crew","event":"waiting","message":"No job found work; waiting until 2026-12-22T16:45:46.948Z to scan again"}
+{"time":"2026-12-22T16:45:48.260Z","agent":"scout","event":"ranked","message":"Ranked 44 open issues"}
+{"time":"2026-12-22T16:45:48.304Z","agent":"planner","event":"rules","message":"Rules approved 0, skipped 0"}
+{"time":"2026-12-22T16:45:48.308Z","agent":"scout","event":"handoff","message":"discover-27: step succeeded"}
+{"time":"2026-12-22T16:45:48.309Z","agent":"planner_rules","event":"handoff","message":"discover-27: step succeeded"}
+{"time":"2026-12-22T16:45:48.319Z","agent":"crew","event":"waiting","message":"No job found work; waiting until 2026-12-22T17:05:48.312Z to scan again"}
+{"time":"2026-12-22T16:48:34.740Z","agent":"crew","event":"finished","message":"Run finished: the time limit of 9 hours was reached"}
+{"time":"2026-12-22T16:48:36.032Z","agent":"reporter","event":"handoff","message":"report: step succeeded"}
+{"time":"2026-12-22T16:48:36.035Z","agent":"reporter","event":"report","message":"Wrote C:\\Hackathons\\Night-Shift-Tech-Debt-Crew\\runs\\2026-12-22T07-48-34-727Z\\report.md"}
