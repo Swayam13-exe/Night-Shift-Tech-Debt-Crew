@@ -18,7 +18,7 @@
 Built for the WeMakeDevs x Sonar x Future AGI **Night Shift** hackathon. Every dev team has jobs nobody wants:
 small static-analysis findings, and files with no tests. This crew picks those up overnight, one at a time, and
 leaves the result as pull requests on a fork. It never merges anything and it never opens a pull request against
-the upstream project.
+the upstream project. Our target was a fork of [nodejs/node-core-utils](https://github.com/nodejs/node-core-utils), the command line tools Node.js core collaborators use: [Swayam13-exe/node-core-utils](https://github.com/Swayam13-exe/node-core-utils). Every pull request the crew opened is on that fork.
 
 ![How the night crew works](docs/flow.svg)
 
@@ -68,8 +68,10 @@ resumed, the report also has an Interruptions section that lists every resume fo
 
 ## What we ran it against
 
-- **Target:** `Swayam13-exe/node-core-utils`, a fork of `nodejs/node-core-utils`. Its SonarQube Cloud project
-  had 44 open issues, which the scout ranked. All pull requests are on the fork.
+- **Target:** [`Swayam13-exe/node-core-utils`](https://github.com/Swayam13-exe/node-core-utils), a fork of
+  [`nodejs/node-core-utils`](https://github.com/nodejs/node-core-utils). Its SonarQube Cloud project had 44 open
+  issues, which the scout ranked. The crew's pull requests are listed under
+  [pull requests](https://github.com/Swayam13-exe/node-core-utils/pulls) on the fork, and none was opened upstream.
 - **Long run settings:** `JOBS=fix,tests`, `RULE_ALLOWLIST=javascript:S7773,javascript:S930,javascript:S2871`,
   `MAX_FIXES=5`, `MAX_TEST_PRS=6`, `MAX_ATTEMPTS=40`, `MIN_UNCOVERED_LINES=5`, `TEST_MAX_UNCOVERED_LINES=300`,
   `RESCAN_MINUTES=20`, `MAX_RUN_HOURS=9`.
