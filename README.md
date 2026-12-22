@@ -1,12 +1,100 @@
-# Night-Shift-Tech-Debt-Crew
+<h1 align="center">Night-Shift-Tech-Debt-Crew</h1>
 
-A crew of [Omega](https://github.com/future-agi/omega) agents that fixes small, safe SonarQube Cloud issues
-overnight. Each fix is made by a headless `tirion --prompt` worker, and a pull request is opened only when the
-tests and the SonarQube quality gate pass on the fix branch. The crew also writes tests for uncovered files. The crew never merges anything.
+<p align="center">
+  <b>The tech debt night crew.</b> Omega agents read SonarQube Cloud, hand small fixes and missing tests to Tirion,<br>
+  and open a pull request only when the tests and the quality gate pass. A person reviews it in the morning.
+</p>
 
-## The agents
+<p align="center">
+  <a href="https://sonarcloud.io/summary/new_code?id=swayam13-exe_Night-Shift-Tech-Debt-Crew"><img alt="Quality Gate Status" src="https://sonarcloud.io/api/project_badges/measure?project=swayam13-exe_Night-Shift-Tech-Debt-Crew&metric=alert_status"></a>
+  <img alt="Node 22.18 or later" src="https://img.shields.io/badge/node-%3E%3D22.18-339933?logo=node.js&logoColor=white">
+  <img alt="Built with Tirion" src="https://img.shields.io/badge/built%20with-Tirion-6d28d9">
+  <img alt="Agents on Omega" src="https://img.shields.io/badge/agents-Omega-1d4ed8">
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-blue"></a>
+</p>
 
-Each role is a step of an Omega workflow, so every handoff is written to the log.
+<p align="center"><b>Demo video (3 minutes):</b> <a href="https://YOUR-VIDEO-LINK">https://YOUR-VIDEO-LINK</a></p>
+
+Built for the WeMakeDevs x Sonar x Future AGI **Night Shift** hackathon. Every dev team has jobs nobody wants:
+small static-analysis findings, and files with no tests. This crew picks those up overnight, one at a time, and
+leaves the result as pull requests on a fork. It never merges anything and it never opens a pull request against
+the upstream project.
+
+![How the night crew works](docs/flow.svg)
+
+## Results at a glance
+
+| What | Result |
+|---|---|
+| Unattended run | **9 hours**, 07:48 to 16:48 UTC (13:18 to 22:18 IST). No command was sent to the crew while it ran. |
+| Pull requests | **6 verified test pull requests** on the fork (#12 to #17), each with its tests passing and the quality gate OK, all in the first 37 minutes |
+| After that | 27 idle rescans, one every 20 minutes, found nothing new that was eligible. The fix job had no new eligible issues on this target, so that run made no fixes. |
+| One failure | Tests for `lib/update-v8/updateCrates.js` failed a lint rule even after one repair. The crew opened no pull request for them and said so in the report. |
+| Pull the plug | The crew was killed three times mid-job in a fix run and three times in a tests run. Each time `npm start` resumed without repeating finished work. |
+| Earlier runs | They also opened fix pull requests (#2 to #4 and #6) and test pull requests (#7 and #9) on the fork. |
+| This repository | The SonarQube Cloud quality gate passes on `main`. |
+
+The raw logs of these runs are in [`evidence/`](evidence/); see its [README](evidence/README.md) for which run proves what.
+
+## What the morning report looks like
+
+This is a shortened copy of the `report.md` that the 9 hour run wrote by itself:
+
+```
+# Night crew report, run 2026-12-22T07-48-34-727Z
+
+Ended because the time limit of 9 hours was reached. Verified fixes: 0. Attempts: 9.
+Verified test pull requests: 6. Gemini requests today: 1.
+
+## Tests added
+- lib/request.js: https://github.com/Swayam13-exe/node-core-utils/pull/12 (coverage of lib/request.js: 54.8% on
+  main, not measured on this PR; local: the new test file alone covers 65.8% of lib/request.js (374 of 568 lines,
+  node's line count, not SonarQube's))
+- lib/wpt/index.js: https://github.com/Swayam13-exe/node-core-utils/pull/16 (...)
+
+## Test attempts that did not pass
+- failed after one repair: tests for lib/update-v8/updateCrates.js: lint failed:
+  @stylistic/max-len at test/unit/update_v8_update_crates.test.js:34
+
+## Quality gate
+The gate ran for 6 of 7 test pull requests: 6 passed, 0 failed.
+
+## Needs your approval
+- Review and merge the tests for lib/request.js: https://github.com/Swayam13-exe/node-core-utils/pull/12
+```
+
+The list under "Needs your approval" is the only place where a person is required. When a run is interrupted and
+resumed, the report also has an Interruptions section that lists every resume found in the log.
+
+## What we ran it against
+
+- **Target:** `Swayam13-exe/node-core-utils`, a fork of `nodejs/node-core-utils`. Its SonarQube Cloud project
+  had 44 open issues, which the scout ranked. All pull requests are on the fork.
+- **Long run settings:** `JOBS=fix,tests`, `RULE_ALLOWLIST=javascript:S7773,javascript:S930,javascript:S2871`,
+  `MAX_FIXES=5`, `MAX_TEST_PRS=6`, `MAX_ATTEMPTS=40`, `MIN_UNCOVERED_LINES=5`, `TEST_MAX_UNCOVERED_LINES=300`,
+  `RESCAN_MINUTES=20`, `MAX_RUN_HOURS=9`.
+- **Versions:** Tirion 0.5.0.983, Omega 1.4.2 (`@future-agi/omega-core`), Node.js 22.18 or later, and Gemini
+  `gemini-3.5-flash-lite` on the free tier for the planner veto and the report summary.
+
+## Where each tool is used
+
+- **Tirion** does all the editing. A headless `tirion --prompt` worker gets one issue, or one file that needs tests,
+  in a fresh git worktree, with `--prompt-permission-mode fail-on-ask`, a required shell sandbox and no network. This
+  repository was built with Tirion too.
+- **Omega** runs the crew. Each handoff (scout, planner, fixer, tester, verifier, reporter) is a short Omega workflow
+  step, so every handoff is logged, and Omega's tool journal is written to `omega-journal.sqlite` in the run folder.
+  Omega's fuller durable-run pattern (a workflow run store with a checkpointer) is not used. Recovery comes from the
+  crew's own `state.json`, and the journal is a record next to it.
+- **SonarQube Cloud** is both the input and the judge. The scout reads the open issues and the uncovered files from
+  it, and the verifier reads the quality gate of each pull request before the pull request is marked ready. This
+  repository's own `main` branch is analysed by SonarQube Cloud on every push and must pass the gate.
+- **Together:** SonarQube finds the work, Tirion does it, Omega keeps the handoffs recorded and resumable, and the
+  SonarQube gate decides whether the result is worth a person's time.
+
+## How it works
+
+Each cycle runs the fix job first and the tests job second. `JOBS` controls which of the two run. A role is a step
+of an Omega workflow, so every handoff is written to the log.
 
 | Role | What it does | Uses Gemini |
 |---|---|---|
@@ -19,19 +107,17 @@ Each role is a step of an Omega workflow, so every handoff is written to the log
 | tester | Gives one file to Tirion in a fresh git worktree and commits the tests it wrote | No |
 | test_verifier | Checks and runs the new tests, then opens and reviews their pull request | No |
 
-Each cycle runs the fix job first and the tests job second. `JOBS` controls which of the two run.
-
 The planner takes an issue only if all of these hold: not a security or blocker issue; effort within
 `MAX_EFFORT_MINUTES`; a source file that is not a test, generated, vendored or sensitive (auth, secrets,
 payments, CI, config); and the file has tests, or the rule is a mechanical one such as an unused import.
 If `RULE_ALLOWLIST` is set, any other rule is skipped with the reason "rule is not on the allowlist for this target"
 and listed under Skipped in the report. `S7773` (Number static methods) is never treated as mechanical: it needs tests.
 
-## Your fork, base branch and commit style
+## Fork, base branch and commit style
 
-- `TARGET_GITHUB_REPO` must belong to `FORK_OWNER`, or the crew will not start. Before any push or pull request the
-  crew also asks GitHub who owns the base repository and refuses unless it is `FORK_OWNER`, so nothing is opened
-  against an upstream project.
+- `TARGET_GITHUB_REPO` must belong to `FORK_OWNER`, or the crew will not start. For our runs that is
+  `Swayam13-exe/node-core-utils` and `Swayam13-exe`. Before any push or pull request the crew also asks GitHub who
+  owns the base repository and refuses unless it is `FORK_OWNER`, so nothing is opened against an upstream project.
 - `TARGET_BASE_BRANCH` (default `main`) is the base of every fix branch and pull request.
 - Commit messages and pull request titles are conventional: `fix: resolve S930 in lib/a.js`, or `refactor: ...` for
   restyling rules such as S7773.
@@ -128,12 +214,10 @@ To run it every night, have cron or Windows Task Scheduler call `npm start` in t
 | `TARGET_TEST_FILE_COMMAND` | `node --test` | Runs one test file; the file's path is appended |
 | `OMEGA_JOURNAL` | `on` | `on` or `off`: whether Omega's tool journal is written to `omega-journal.sqlite` in the run folder |
 | `MAX_CYCLES` | 0 | Scout-to-verify rounds; 0 means no limit |
-| `MAX_RUN_HOURS` | 8 | The run ends after this long, counted from the latest start |
+| `MAX_RUN_HOURS` | 8 | The run ends after this long, counted from the latest start of the crew, so a resumed run gets a full new window |
 | `RESCAN_MINUTES` | 0 | When no job finds work, wait this long (up to 240) and scan again; 0 ends the run. Waiting cycles do not count toward `MAX_CYCLES` |
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | The model, changeable without code changes |
 | `GEMINI_RPM` / `GEMINI_RPD` | 12 / 500 | Pacing per minute and hard daily budget |
-
-`MAX_RUN_HOURS` counts from the latest start of the crew, so a resumed run gets a full new window.
 
 For a long night, raise `MAX_FIXES` (for example to 40). After each round the crew reads the issues again, and it
 ends as soon as no eligible issue is left, unless `RESCAN_MINUTES` is set: then it waits and scans again
@@ -159,6 +243,17 @@ Everything is in `runs/<run id>/`. `runs/` is in `.gitignore`. Evidence runs are
 After a crash or kill, `npm start` resumes the newest unfinished run. Finished steps are not repeated; the step
 that was interrupted runs again from a clean worktree. Known tokens are masked in the log and the report.
 
+## Pull the plug yourself
+
+1. Run `npm start`.
+2. Wait until `timeline.md` shows "Handing tests for ... to Tirion".
+3. Stop the crew by the exact PID in `runs\crew.pid.lock`, never by process name.
+4. Check that no `tirion` process is left.
+5. Run `npm start` again.
+
+Expect a "Resuming run ... (N steps already saved)" line and "already done, skipped (resumed)" lines. The restart
+ends only the processes listed in `children.json`.
+
 ## Headless Tirion: access and approvals
 
 The worker is started like this:
@@ -176,22 +271,12 @@ tirion --prompt @task.md -C <worktree> --access workspace --prompt-permission-mo
 - Permission rules still apply, including `Allow` rules in a target repository you have trusted.
 - The worker's environment has no SonarQube, GitHub or Gemini secrets and no `TIRION_TRUST_*` switches.
 
-The worker uses your Tirion model settings, not `GEMINI_MODEL`, and its model usage is billed separately.
-
-## Vortex in the worker
-
-Vortex is not used. It is off by default and no run or result here depends on it.
+The worker uses your Tirion model settings, not `GEMINI_MODEL`.
 
 ## Evidence
 
 The evidence from real runs is in the [`evidence/`](evidence/) folder; see its [README](evidence/README.md).
 The raw logs are in `evidence/`, not in `runs/`, because `runs/` is gitignored.
-
-## Real run
-
-In one real run, the first 37 minutes produced 6 verified test pull requests. After that, 27 idle rescans, one every
-20 minutes, found nothing new. The run lasted 9 hours in total. The fix job had no new eligible issues on this
-target, so it produced no fixes in that run.
 
 ## Safety
 
@@ -202,30 +287,23 @@ a repository you trust.
 If you kill the crew while Tirion is working, check that no `tirion` process is left running before you restart.
 The crew records the processes it starts in `children.json` and, on restart, ends only those.
 
-## Pull the plug yourself
-
-1. Run `npm start`.
-2. Wait until `timeline.md` shows "Handing tests for ... to Tirion".
-3. Stop the crew by the exact PID in `runs\crew.pid.lock`, never by process name.
-4. Check that no `tirion` process is left.
-5. Run `npm start` again.
-
-Expect a "Resuming run ... (N steps already saved)" line and "already done, skipped (resumed)" lines.
-`children.json` lists the processes the crew started, and the restart ends only those.
-
 ## Known limits
 
 - For test-only pull requests SonarQube reports no coverage on the pull request. A passing gate there means no new
   issues, together with green required checks. It does not show a coverage gain.
 - Omega's tool journal is written to `omega-journal.sqlite` in the run folder. With `OMEGA_JOURNAL=off`, or if it
   cannot be opened, the run goes on without it and the `OMEGA_WORKFLOW_TOOL_JOURNAL_ABSENT` warning is expected.
-  Either way the crew's own step store in `state.json` keeps finished steps from being repeated.
-- The Omega journal is a record; recovery comes from the crew's own `state.json`.
+  The journal is a record; recovery comes from the crew's own step store in `state.json`, which keeps finished steps
+  from being repeated.
 - Lint is skipped, not failed, when ESLint or its config is missing.
+- On the target we used, the fix job ran out of eligible issues early, so most of a long run is the tests job
+  followed by idle rescans.
 
 ## Development
 
 `npm test` runs the tests with coverage; they use fakes and need no keys. `.github/workflows/sonarqube.yml`
 analyses this repository and needs one repository secret, `SONAR_TOKEN`, with Automatic Analysis turned off.
 
-Licensed under the [MIT License](LICENSE).
+## License
+
+This project is released under the [MIT License](LICENSE).
