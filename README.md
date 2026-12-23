@@ -280,6 +280,8 @@ The worker uses your Tirion model settings, not `GEMINI_MODEL`.
 The evidence from real runs is in the [`evidence/`](evidence/) folder; see its [README](evidence/README.md).
 The raw logs are in `evidence/`, not in `runs/`, because `runs/` is gitignored.
 
+Design notes, trade-offs and known limits: [docs/design.md](docs/design.md).
+
 ## Safety
 
 The tests of the target repository run on model-edited code **outside** Tirion's sandbox. They get none of the
