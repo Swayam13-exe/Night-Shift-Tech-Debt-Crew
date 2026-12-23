@@ -13,7 +13,7 @@
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-blue"></a>
 </p>
 
-<p align="center"><b>Demo video (3 minutes):</b> <a href="THE-REAL-VIDEO-URL">THE-REAL-VIDEO-URL</a></p>
+<p align="center"><b>Demo video (2:24):</b> <a href="https://youtu.be/DjDZKfsISQ8">https://youtu.be/DjDZKfsISQ8</a></p>
 
 Built for the WeMakeDevs x Sonar x Future AGI **Night Shift** hackathon. Every dev team has jobs nobody wants:
 small static-analysis findings, and files with no tests. This crew picks those up overnight, one at a time, and
