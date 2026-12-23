@@ -51,7 +51,7 @@ function distinctSkips(items) {
  * have a pull request: they are reported as skipped, not as waiting. Test steps (tdone:,
  * tests-scout:) are read apart from the fix steps and never count as fixes.
  */
-export function collectFacts(state, { stopReason, geminiRequests, fixes = 0, attempts = 0, testPrs = 0, alreadyHavePr = new Set(), interim = false }) {
+export function collectFacts(state, { stopReason, geminiRequests, fixes = 0, attempts = 0, testPrs = 0, alreadyHavePr = new Set(), interim = false, interruptions }) {
   const done = steps(state, 'done:');
   const of = (status) => done.filter((item) => item.status === status);
   const tdone = steps(state, 'tdone:');
@@ -90,7 +90,8 @@ export function collectFacts(state, { stopReason, geminiRequests, fixes = 0, att
     testsNotAdded: testsOf('unverified', 'failed'),
     fewLines: latestFewLines(state),
     skipped: distinctSkips(skipped.map((item) => ({ ...item, path: item.path ?? paths.get(item.key) }))),
-    waiting: unattempted.filter((item) => !alreadyHavePr.has(item.key))
+    waiting: unattempted.filter((item) => !alreadyHavePr.has(item.key)),
+    interruptions
   };
 }
 

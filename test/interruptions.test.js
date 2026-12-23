@@ -46,6 +46,18 @@ test('two resumes: both are listed in order', () => {
   assert.ok(first > -1 && second > first);
 });
 
+test('collectFacts passes interruptions through to the rendered report', () => {
+  const state = { runId: 'r', steps: {} };
+  const base = { stopReason: 's', geminiRequests: 0 };
+  const withResume = renderReport(collectFacts(state, { ...base, interruptions: [{ time: '2026-12-23T09:24:20.133Z', steps: 9, stoppedAt: '2026-12-23T09:23:50.000Z' }] }));
+  assert.match(withResume, /## Interruptions/);
+  assert.match(withResume, /resumed at 2026-12-23T09:24:20\.133Z \(UTC\) with 9 saved steps/);
+  const none = renderReport(collectFacts(state, { ...base, interruptions: [] }));
+  assert.match(none, /None: the run was not interrupted\./);
+  const absent = renderReport(collectFacts(state, base));
+  assert.doesNotMatch(absent, /Interruptions/);
+});
+
 test('missing log: no Interruptions section and the report still renders', () => {
   const text = reportFor(undefined);
   assert.doesNotMatch(text, /Interruptions/);
